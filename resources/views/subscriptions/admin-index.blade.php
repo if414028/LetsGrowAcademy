@@ -3,7 +3,7 @@
         <div>
             <p class="text-sm font-bold uppercase tracking-[0.18em] text-amber-600">Admin</p>
             <h1 class="mt-2 text-3xl font-extrabold tracking-tight">Verifikasi Subscription</h1>
-            <p class="mt-2 text-sm text-slate-500">Pantau pembayaran Midtrans dan kelola konfirmasi transfer lama.</p>
+            <p class="mt-2 text-sm text-slate-500">Pantau pembayaran online dan kelola konfirmasi transfer lama.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             @foreach (['' => 'Semua', 'pending' => 'Menunggu', 'active' => 'Aktif', 'rejected' => 'Ditolak'] as $value => $label)
@@ -29,7 +29,7 @@
                             <td class="px-5 py-4"><p class="font-bold">{{ $subscription->duration_months }} bulan</p><p class="mt-1 text-xs text-slate-500">Rp {{ number_format($subscription->amount, 0, ',', '.') }}</p></td>
                             <td class="px-5 py-4">
                                 @if ($subscription->midtrans_order_id)
-                                    <p class="font-bold text-slate-800">Midtrans</p>
+                                    <p class="font-bold text-slate-800">Pembayaran online</p>
                                     <p class="mt-1 text-xs text-slate-500">{{ ucfirst($subscription->payment_status) }}</p>
                                     @if ($subscription->pricing_details)
                                         <details class="mt-2 min-w-56">
@@ -37,7 +37,7 @@
                                             <div class="mt-2">
                                                 <x-subscription-payment-details :subscription="$subscription" />
                                                 @if ($subscription->pricing_details['merchant_covers_fee'])
-                                                    <p class="mt-2 text-xs leading-5 text-slate-500">Estimasi biaya gateway merchant: Rp {{ number_format($subscription->pricing_details['estimated_gateway_fee'], 0, ',', '.') }} + PPN Rp {{ number_format($subscription->pricing_details['estimated_gateway_vat_amount'], 0, ',', '.') }}.</p>
+                                                    <p class="mt-2 text-xs leading-5 text-slate-500">Estimasi biaya transaksi yang ditanggung Academy: Rp {{ number_format($subscription->pricing_details['estimated_gateway_fee'], 0, ',', '.') }} + PPN Rp {{ number_format($subscription->pricing_details['estimated_gateway_vat_amount'], 0, ',', '.') }}.</p>
                                                 @endif
                                             </div>
                                         </details>

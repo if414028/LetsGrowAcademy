@@ -15,6 +15,13 @@ class GatewayPricing
         );
     }
 
+    public function snapPaymentMethods(): array
+    {
+        return collect($this->paymentMethods())
+            ->map(fn ($method, $key) => $method['snap_payment_method'] ?? $key)
+            ->unique()->values()->all();
+    }
+
     public function quote(int $subtotal, string $paymentMethod): array
     {
         $method = $this->paymentMethods()[$paymentMethod] ?? null;

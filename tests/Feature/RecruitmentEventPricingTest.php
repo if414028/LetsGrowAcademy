@@ -24,7 +24,6 @@ class RecruitmentEventPricingTest extends TestCase
         config([
             'midtrans.server_key' => 'server-test',
             'midtrans.client_key' => 'client-test',
-            'subscription.enabled_payment_methods' => ['bni_va', 'gopay_qris', 'gopay'],
             'subscription.gateway_vat_percent' => 11,
             'crm.api_token' => str_repeat('test-token-', 4),
         ]);
@@ -32,6 +31,7 @@ class RecruitmentEventPricingTest extends TestCase
 
     public function test_event_quotes_follow_bank_wallet_and_merchant_funded_qris_rates(): void
     {
+        config(['subscription.enabled_payment_methods' => ['bni_va', 'gopay_qris', 'gopay']]);
         $lead = $this->lead();
         $this->get($this->url($lead))->assertOk()
             ->assertSee('Biaya tambahan')->assertSee('Metode pembayaran')
@@ -83,6 +83,7 @@ class RecruitmentEventPricingTest extends TestCase
 
     public function test_pending_payment_keeps_its_original_method_amount_and_ui_mode_when_rates_change(): void
     {
+        config(['subscription.enabled_payment_methods' => ['gopay_qris']]);
         $lead = $this->lead();
         $this->mock(MidtransService::class)->shouldReceive('createSnapTransaction')->once()->andReturn($this->snap());
         $this->post($this->url($lead, 'pay'), ['payment_method' => 'gopay_qris'])->assertRedirect();
@@ -116,6 +117,7 @@ class RecruitmentEventPricingTest extends TestCase
 
     public function test_expired_payment_can_retry_with_a_new_method_without_changing_the_old_invoice(): void
     {
+        config(['subscription.enabled_payment_methods' => ['gopay_qris', 'bni_va']]);
         $lead = $this->lead();
         $previous = $this->legacy($lead, 'expired');
         config(['recruitment.event_payment.class_amount' => 99000]);
@@ -139,9 +141,10 @@ class RecruitmentEventPricingTest extends TestCase
 
     public function test_missing_disabled_or_malformed_methods_never_create_a_transaction(): void
     {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         $lead = $this->lead();
         $this->mock(MidtransService::class)->shouldNotReceive('createSnapTransaction');
-        foreach ([null, 'other_qris', 'seabank_va', ['bni_va']] as $method) {
+        foreach ([null, 'other_qris', 'bsi_va', 'gopay_qris', 'seabank_va', 'danamon_va', 'dana', 'ovo', 'shopeepay', ['bni_va']] as $method) {
             $this->postJson($this->url($lead, 'pay'), ['payment_method' => $method])->assertUnprocessable()
                 ->assertJsonValidationErrors('payment_method');
         }
@@ -150,6 +153,14 @@ class RecruitmentEventPricingTest extends TestCase
         $this->postJson($this->url($lead, 'pay'), ['payment_method' => 'bni_va'])->assertUnprocessable();
         $this->assertDatabaseCount('recruitment_event_payments', 0);
         $this->assertDatabaseCount('crm_webhook_deliveries', 0);
+    }
+
+    public function test_event_checkout_only_offers_approved_methods(): void
+    {
+        $this->get($this->url($this->lead()))->assertOk()->assertDontSee('Midtrans')
+            ->assertViewHas('paymentMethods', fn ($methods) => array_keys($methods) === ['cimb_va', 'bni_va', 'bri_va', 'echannel', 'permata_va', 'gopay'])
+            ->assertViewHas('checkoutConfig', fn ($config) => $config['quotes']['gopay']['snap_ui_mode'] === 'deeplink')
+            ->assertDontSee('value="gopay_qris"', false)->assertDontSee('value="bsi_va"', false);
     }
 
     public function test_gateway_failure_does_not_leave_a_payment_or_crm_event(): void

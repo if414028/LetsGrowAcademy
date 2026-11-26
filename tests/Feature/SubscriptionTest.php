@@ -38,6 +38,7 @@ class SubscriptionTest extends TestCase
 
         $response->assertRedirect(route('subscriptions.index'));
         $response->assertSessionHas('snap_token', 'sandbox-snap-token');
+        $this->get(route('subscriptions.index'))->assertOk()->assertDontSee('Midtrans');
         $this->assertDatabaseHas('subscriptions', [
             'user_id' => $user->id,
             'duration_months' => 6,
@@ -90,6 +91,7 @@ class SubscriptionTest extends TestCase
 
     public function test_qris_checkout_adds_no_gateway_fee_or_vat(): void
     {
+        config()->set('subscription.enabled_payment_methods', ['gopay_qris']);
         config()->set('midtrans.server_key', 'SB-Mid-server-test');
         config()->set('midtrans.client_key', 'SB-Mid-client-test');
         $this->mock(MidtransService::class, function (MockInterface $mock): void {
@@ -147,17 +149,30 @@ class SubscriptionTest extends TestCase
     public function test_checkout_defaults_match_the_confirmed_active_methods(): void
     {
         $this->actingAs($this->eligibleUser())->get(route('subscriptions.index'))
-            ->assertOk()->assertViewHas('paymentMethods', function (array $methods): bool {
+            ->assertOk()->assertDontSee('Midtrans')->assertViewHas('paymentMethods', function (array $methods): bool {
                 $this->assertEqualsCanonicalizing([
-                    'bni_va', 'cimb_va', 'permata_va', 'bri_va', 'gopay_qris', 'bsi_va', 'gopay', 'echannel',
+                    'cimb_va', 'bni_va', 'bri_va', 'gopay', 'echannel', 'permata_va',
                 ], array_keys($methods));
 
                 return true;
             });
     }
 
+    public function test_unapproved_methods_are_hidden_and_rejected_in_subscription_checkout(): void
+    {
+        $this->actingAs($this->eligibleUser());
+        $this->mock(MidtransService::class)->shouldNotReceive('createSnapToken');
+        foreach (['bsi_va', 'gopay_qris', 'seabank_va', 'danamon_va', 'dana', 'ovo', 'shopeepay'] as $method) {
+            $this->get(route('subscriptions.index'))->assertOk()->assertDontSee('value="'.$method.'"', false);
+            $this->post(route('subscriptions.store'), ['duration_months' => 3, 'payment_method' => $method])
+                ->assertSessionHasErrors('payment_method');
+        }
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
+
     public function test_admin_sees_estimated_qris_expense_separately_from_customer_total(): void
     {
+        config()->set('subscription.enabled_payment_methods', ['gopay_qris']);
         $user = $this->eligibleUser();
         $pricing = app(SubscriptionPricing::class)->quote(6, 'gopay_qris');
         Subscription::create([
@@ -170,7 +185,8 @@ class SubscriptionTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.subscriptions.index'))
             ->assertOk()->assertSee('GoPay Dynamic QRIS')->assertSee('Rp 300.000')
-            ->assertSee('Estimasi biaya gateway merchant: Rp 2.100 + PPN Rp 231.');
+            ->assertSee('Estimasi biaya transaksi yang ditanggung Academy: Rp 2.100 + PPN Rp 231.')
+            ->assertSee('Pembayaran online')->assertDontSee('Midtrans');
     }
 
     public function test_legacy_pending_checkout_keeps_its_original_total_without_a_pricing_snapshot(): void

@@ -64,7 +64,7 @@ class SubscriptionController extends Controller
         $user = $request->user();
 
         if (! config('midtrans.server_key') || ! config('midtrans.client_key')) {
-            return back()->with('error', 'Pembayaran Midtrans belum dikonfigurasi. Hubungi administrator.');
+            return back()->with('error', 'Pembayaran belum tersedia. Silakan hubungi administrator.');
         }
 
         if ($pending = $user->pendingSubscription()) {
@@ -155,7 +155,7 @@ class SubscriptionController extends Controller
     public function syncPayment(Request $request, Subscription $subscription): JsonResponse
     {
         abort_unless($subscription->user_id === $request->user()->id, 403);
-        abort_unless($subscription->midtrans_order_id, 422, 'This is not a Midtrans payment.');
+        abort_unless($subscription->midtrans_order_id, 422, 'Pembayaran ini tidak dapat diperiksa otomatis.');
 
         try {
             $status = $this->midtrans->transactionStatus($subscription->midtrans_order_id);
@@ -227,7 +227,7 @@ class SubscriptionController extends Controller
     public function approve(Request $request, Subscription $subscription)
     {
         if ($subscription->midtrans_order_id) {
-            return back()->with('error', 'Pembayaran Midtrans hanya dapat diaktifkan oleh notifikasi pembayaran yang valid.');
+            return back()->with('error', 'Pembayaran online diaktifkan otomatis setelah terverifikasi.');
         }
 
         if ($subscription->status !== 'pending') {
@@ -254,7 +254,7 @@ class SubscriptionController extends Controller
     public function reject(Request $request, Subscription $subscription)
     {
         if ($subscription->midtrans_order_id) {
-            return back()->with('error', 'Status pembayaran Midtrans diperbarui otomatis oleh Midtrans.');
+            return back()->with('error', 'Status pembayaran online diperbarui otomatis setelah terverifikasi.');
         }
 
         if ($subscription->status !== 'pending') {

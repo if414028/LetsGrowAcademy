@@ -102,6 +102,7 @@ class GrowAdsTest extends TestCase
                 $this->assertSame(393500, array_sum(array_column($payload['item_details'], 'price')));
                 $this->assertSame('Biaya layanan aplikasi', $payload['item_details'][2]['name']);
                 $this->assertSame(route('grow-ads.payment-finish'), $payload['callbacks']['finish']);
+                $this->assertSame(['cimb_va', 'bni_va', 'bri_va', 'echannel', 'permata_va', 'gopay'], $payload['enabled_payments']);
 
                 return true;
             })->andReturn('snap-grow-ads');
@@ -110,7 +111,23 @@ class GrowAdsTest extends TestCase
         $this->actingAs($user)->post(route('grow-ads.checkout', $campaign), $payload)->assertRedirect(route('grow-ads.show', $campaign));
         $this->post(route('grow-ads.checkout', $campaign), $payload)->assertRedirect();
         $this->assertDatabaseHas('grow_ad_campaigns', ['id' => $campaign->id, 'total_amount' => 393500, 'vat_amount' => 38500, 'service_fee' => 5000, 'payment_status' => 'pending', 'status' => 'awaiting_payment']);
-        $this->get(route('grow-ads.show', $campaign))->assertOk()->assertSee('Bayar melalui Midtrans');
+        $this->get(route('grow-ads.show', $campaign))->assertOk()->assertSee('Lanjutkan pembayaran')->assertDontSee('Midtrans')
+            ->assertViewHas('snapUiMode', 'deeplink')
+            ->assertViewHas('snapPaymentMethods', ['cimb_va', 'bni_va', 'bri_va', 'echannel', 'permata_va', 'gopay']);
+    }
+
+    public function test_grow_ads_cannot_create_checkout_without_available_payment_methods(): void
+    {
+        config(['subscription.enabled_payment_methods' => []]);
+        $campaign = $this->campaign($this->member());
+        $this->actingAs($campaign->user);
+        $this->mock(MidtransService::class)->shouldNotReceive('createSnapToken');
+        $this->get(route('grow-ads.budget', $campaign))->assertOk()->assertViewHas('paymentMethodsAvailable', false)
+            ->assertSee('Metode pembayaran belum tersedia.')->assertDontSee('Midtrans');
+        $this->post(route('grow-ads.checkout', $campaign), ['daily_budget' => 50000, 'duration_days' => 7])
+            ->assertRedirect()->assertSessionHas('error', 'Metode pembayaran belum tersedia. Silakan hubungi Admin.');
+        $this->assertSame('draft', $campaign->fresh()->status);
+        $this->assertNull($campaign->snap_token);
     }
 
     public function test_another_user_cannot_select_reserved_content_or_pay_for_a_stale_draft(): void
@@ -203,7 +220,7 @@ class GrowAdsTest extends TestCase
 
     private function adminPayload(GrowAdCampaign $campaign, array $extra = []): array
     {
-        return $extra + ['status' => 'active', 'placements' => $campaign->placements->map(fn ($p) => ['id' => $p->id, 'meta_ad_id' => '987654321', 'pixel_id' => '123456789', 'impressions' => null, 'clicks' => null])->all()];
+        return $extra + ['status' => 'active', 'meta_ad_id' => '987654321', 'placements' => $campaign->placements->map(fn ($p) => ['id' => $p->id, 'pixel_id' => '123456789', 'impressions' => null, 'clicks' => null])->all()];
     }
 
     public function test_admin_must_complete_paid_campaign_setup_before_launch_and_duration_never_restarts(): void
@@ -212,11 +229,14 @@ class GrowAdsTest extends TestCase
         $campaign = $this->campaign($owner, ['status' => 'preparing', 'payment_status' => 'paid', 'paid_at' => now()]);
         $this->actingAs($this->member('Admin', false));
         $this->get(route('admin.grow-ads.show', $campaign))->assertOk()
-            ->assertSee('Tautan tujuan iklan')->assertSee('name="placements[0][pixel_id]"', false);
+            ->assertSee('Tautan tujuan iklan')->assertSee('name="placements[0][pixel_id]"', false)
+            ->assertSeeInOrder(['Penyiapan iklan', 'name="meta_ad_id"', 'Konten &amp; data Meta Ads'], false)
+            ->assertDontSee('name="placements[0][meta_ad_id]"', false);
         $payload = $this->adminPayload($campaign);
         $payload['placements'][0]['pixel_id'] = null;
         $this->put(route('admin.grow-ads.update', $campaign), $payload)->assertSessionHasErrors('placements.0.pixel_id');
         $this->assertNull($campaign->fresh()->starts_at);
+        $this->assertNull(GrowAdSetting::where('user_id', $owner->id)->value('meta_ad_id'));
         $this->put(route('admin.grow-ads.update', $campaign), $this->adminPayload($campaign))->assertRedirect();
         $this->assertSame('123456789', $campaign->placements()->first()->pixel_id);
         $start = $campaign->fresh()->starts_at;
@@ -227,6 +247,97 @@ class GrowAdsTest extends TestCase
         $this->assertNull($campaign->fresh()->metrics_updated_at);
         $campaign->update(['payment_status' => 'pending']);
         $this->put(route('admin.grow-ads.update', $campaign), $this->adminPayload($campaign))->assertStatus(422);
+    }
+
+    public function test_admin_saves_one_meta_ad_id_per_user_and_reuses_it_across_campaigns(): void
+    {
+        $owner = $this->member();
+        $paid = ['status' => 'preparing', 'payment_status' => 'paid', 'paid_at' => now()];
+        $campaign = $this->campaign($owner, $paid);
+        $nextCampaign = $this->campaign($owner, $paid);
+        $otherOwner = $this->member();
+        $otherCampaign = $this->campaign($otherOwner, $paid);
+        $this->actingAs($this->member('Admin', false));
+
+        foreach ([null, '1234', '12abc345', str_repeat('1', 41)] as $invalid) {
+            $this->put(route('admin.grow-ads.update', $campaign), $this->adminPayload($campaign, ['meta_ad_id' => $invalid]))
+                ->assertSessionHasErrors('meta_ad_id');
+            $this->assertSame('preparing', $campaign->fresh()->status);
+        }
+
+        $this->put(route('admin.grow-ads.update', $campaign), $this->adminPayload($campaign))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('grow_ad_settings', ['user_id' => $owner->id, 'meta_ad_id' => '987654321']);
+        $this->assertNull($campaign->placements()->first()->meta_ad_id);
+        $response = $this->get(route('admin.grow-ads.show', $nextCampaign))->assertOk()->assertViewHas('metaAdId', '987654321');
+        $this->assertSame(1, substr_count($response->getContent(), 'name="meta_ad_id"'));
+        $this->get(route('admin.grow-ads.show', $otherCampaign))->assertViewHas('metaAdId', null);
+
+        $this->put(route('admin.grow-ads.update', $otherCampaign), $this->adminPayload($otherCampaign, ['meta_ad_id' => '876543219']))
+            ->assertSessionHasNoErrors();
+        $this->get(route('admin.grow-ads.show', $campaign))->assertViewHas('metaAdId', '987654321');
+        $this->get(route('admin.grow-ads.show', $otherCampaign))->assertViewHas('metaAdId', '876543219');
+
+        $payload = $this->adminPayload($nextCampaign, ['meta_ad_id' => '765432198']);
+        $payload['placements'][0]['pixel_id'] = null;
+        $this->put(route('admin.grow-ads.update', $nextCampaign), $payload)->assertSessionHasErrors('placements.0.pixel_id');
+        $this->assertDatabaseHas('grow_ad_settings', ['user_id' => $owner->id, 'meta_ad_id' => '987654321']);
+    }
+
+    public function test_meta_ad_id_migration_preserves_legacy_ids_and_only_copies_consistent_user_values(): void
+    {
+        $owner = $this->member();
+        $first = $this->campaign($owner);
+        $second = $this->campaign($owner);
+        $first->placements()->update(['meta_ad_id' => '987654321']);
+        $second->placements()->update(['meta_ad_id' => '987654321']);
+        $conflictingOwner = $this->member();
+        $conflicting = $this->campaign($conflictingOwner, ['status' => 'preparing', 'payment_status' => 'paid']);
+        $conflicting->placements()->update(['meta_ad_id' => '123456789']);
+        $this->campaign($conflictingOwner)->placements()->update(['meta_ad_id' => '234567891']);
+        $empty = $this->campaign($this->member());
+
+        $migration = require database_path('migrations/2026_11_26_000001_add_meta_ad_id_to_grow_ad_settings.php');
+        $migration->down();
+        $migration->up();
+
+        $this->assertDatabaseHas('grow_ad_settings', ['user_id' => $owner->id, 'meta_ad_id' => '987654321']);
+        $this->assertDatabaseHas('grow_ad_settings', ['user_id' => $conflictingOwner->id, 'meta_ad_id' => null]);
+        $this->assertDatabaseHas('grow_ad_settings', ['user_id' => $empty->user_id, 'meta_ad_id' => null]);
+        $this->assertSame('987654321', $first->placements()->first()->meta_ad_id);
+        $this->assertSame('123456789', $conflicting->placements()->first()->meta_ad_id);
+        $this->actingAs($this->member('Admin', false))->get(route('admin.grow-ads.show', $conflicting))->assertOk()
+            ->assertSee('Data lama memiliki Meta Ad ID berbeda: 123456789, 234567891.');
+    }
+
+    public function test_saved_pixel_changes_apply_to_existing_content_links_independently(): void
+    {
+        $owner = $this->member();
+        $campaign = $this->campaign($owner, ['status' => 'preparing', 'payment_status' => 'paid', 'paid_at' => now()]);
+        $first = $campaign->placements()->first();
+        $content = $this->content();
+        $second = $campaign->placements()->create($content->only(['title', 'description', 'media_path', 'media_type']) + ['content_id' => $content->id]);
+        $firstUrl = $first->landingUrl();
+        $secondUrl = $second->landingUrl();
+        $this->actingAs($this->member('Admin', false));
+        $payload = $this->adminPayload($campaign, ['status' => 'preparing']);
+        $payload['placements'][1]['pixel_id'] = '234567891';
+        $this->put(route('admin.grow-ads.update', $campaign), $payload)->assertSessionHasNoErrors();
+        $this->get($firstUrl)->assertOk()->assertViewHas('growAdPixelId', null)->assertDontSee('fbevents.js');
+
+        $payload['status'] = 'active';
+        $this->put(route('admin.grow-ads.update', $campaign), $payload)->assertSessionHasNoErrors();
+        $this->get($firstUrl)->assertOk()->assertViewHas('growAdPixelId', '123456789')->assertSee('fbevents.js');
+        $this->get($secondUrl)->assertOk()->assertViewHas('growAdPixelId', '234567891');
+
+        $payload['placements'][0]['pixel_id'] = '345678912';
+        $this->put(route('admin.grow-ads.update', $campaign), $payload)->assertSessionHasNoErrors();
+        $this->get($firstUrl)->assertOk()->assertViewHas('growAdPixelId', '345678912')->assertDontSee('123456789');
+        $this->get($secondUrl)->assertOk()->assertViewHas('growAdPixelId', '234567891')->assertDontSee('345678912');
+
+        $payload['placements'][0]['pixel_id'] = '<script>123456789</script>';
+        $this->put(route('admin.grow-ads.update', $campaign), $payload)->assertSessionHasErrors('placements.0.pixel_id');
+        $this->get($firstUrl)->assertViewHas('growAdPixelId', '345678912');
+        $this->get(route('subscriber-recruitment.show', $owner->landing_page_slug))->assertViewHas('growAdPixelId', null)->assertDontSee('fbevents.js');
     }
 
     public function test_admin_content_upload_edit_and_archive_keep_campaign_snapshot(): void
@@ -326,7 +437,6 @@ class GrowAdsTest extends TestCase
         $secondContent = $this->content();
         $secondPlacement = $campaign->placements()->create($secondContent->only(['title', 'description', 'media_path', 'media_type']) + ['content_id' => $secondContent->id]);
         $payload = $this->adminPayload($campaign);
-        $payload['placements'][1]['meta_ad_id'] = '987654322';
         $payload['placements'][1]['pixel_id'] = '234567891';
         $this->actingAs($this->member('Admin', false))
             ->put(route('admin.grow-ads.update', $campaign), $payload)->assertRedirect()->assertSessionHasNoErrors();

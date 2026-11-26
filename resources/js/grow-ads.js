@@ -19,11 +19,15 @@ export function growAdBudget(dailyBudget, days, config) {
     };
 }
 
-export function growAdPayment(token) {
+export function growAdPayment(token, enabledPayments, uiMode) {
     return {
         busy: false, message: '',
         pay() {
             this.message = '';
+            if (!enabledPayments?.length) {
+                this.message = 'Metode pembayaran belum tersedia. Silakan hubungi Admin.';
+                return;
+            }
             if (!window.snap) {
                 this.message = 'Pembayaran belum dapat dibuka. Muat ulang halaman lalu coba lagi.';
                 return;
@@ -32,6 +36,8 @@ export function growAdPayment(token) {
             const verify = () => document.getElementById('ga-payment-sync')?.requestSubmit();
             try {
                 window.snap.pay(token, {
+                    enabledPayments,
+                    uiMode,
                     onSuccess: verify, onPending: verify, onError: verify,
                     onClose: () => { this.busy = false; this.message = 'Kamu bisa melanjutkan pembayaran atau memeriksa statusnya di halaman ini.'; },
                 });

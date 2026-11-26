@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\GrowAdCampaign;
 use App\Models\GrowAdContent;
+use App\Models\GrowAdPlacement;
+use App\Models\GrowAdSetting;
 use App\Models\RecruitmentLead;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -86,9 +88,14 @@ class AdminGrowAdController extends Controller
     public function show(GrowAdCampaign $campaign)
     {
         $campaign->load(['user', 'placements']);
+        $metaAdId = GrowAdSetting::where('user_id', $campaign->user_id)->value('meta_ad_id');
+        $legacyMetaAdIds = $metaAdId ? collect() : GrowAdPlacement::whereHas('campaign', fn ($query) => $query->where('user_id', $campaign->user_id))
+            ->whereNotNull('meta_ad_id')->where('meta_ad_id', '!=', '')->distinct()->pluck('meta_ad_id');
 
         return response()->view('grow-ads.admin.show', [
             'campaign' => $campaign,
+            'metaAdId' => $metaAdId,
+            'legacyMetaAdIds' => $legacyMetaAdIds,
             'leads' => RecruitmentLead::visibleInGrowAdCampaign($campaign)->latest('id')->paginate(15),
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -99,17 +106,21 @@ class AdminGrowAdController extends Controller
         $data = $request->validate([
             'status' => ['required', Rule::in(['preparing', 'active', 'completed'])],
             'admin_note' => ['nullable', 'string', 'max:2000'],
+            'meta_ad_id' => ['present', 'nullable', 'required_if:status,active', 'string', 'regex:/^[0-9]{5,40}$/'],
             'placements' => ['required', 'array', 'size:'.$campaign->placements()->count()],
             'placements.*.id' => ['required', 'integer', 'distinct', Rule::exists('grow_ad_placements', 'id')->where('campaign_id', $campaign->id)],
-            'placements.*.meta_ad_id' => ['nullable', 'string', 'regex:/^\d{5,40}$/'],
             'placements.*.pixel_id' => ['nullable', 'string', 'regex:/^[0-9]{5,30}$/'],
             'placements.*.impressions' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
             'placements.*.clicks' => ['nullable', 'integer', 'min:0', 'max:1000000000000'],
         ], [
+            'meta_ad_id.present' => 'Isi Meta Ad ID pada bagian Penyiapan iklan.',
+            'meta_ad_id.required_if' => 'Isi Meta Ad ID pada bagian Penyiapan iklan sebelum mulai tayang.',
+            'meta_ad_id.regex' => 'Meta Ad ID harus berisi 5–40 digit angka.',
             'placements.*.pixel_id.regex' => 'Meta Pixel ID harus berisi 5–30 digit angka.',
         ]);
 
         DB::transaction(function () use ($data, $campaign) {
+            $setting = GrowAdSetting::where('user_id', $campaign->user_id)->lockForUpdate()->firstOrFail();
             $locked = GrowAdCampaign::lockForUpdate()->findOrFail($campaign->id);
             abort_unless($locked->payment_status === 'paid', 422);
             $transitions = ['preparing' => ['preparing', 'active'], 'active' => ['active', 'completed'], 'completed' => ['completed']];
@@ -118,7 +129,7 @@ class AdminGrowAdController extends Controller
             }
             $hasMetrics = false;
             foreach ($data['placements'] as $index => $row) {
-                $row += ['impressions' => null, 'clicks' => null, 'meta_ad_id' => null];
+                $row += ['impressions' => null, 'clicks' => null];
                 if (($row['impressions'] === null) !== ($row['clicks'] === null)) {
                     throw ValidationException::withMessages(['placements' => 'Isi tayangan dan klik bersama-sama, atau kosongkan keduanya.']);
                 }
@@ -126,10 +137,10 @@ class AdminGrowAdController extends Controller
                     throw ValidationException::withMessages(['placements' => 'Jumlah klik tidak boleh melebihi tayangan.']);
                 }
                 $placement = $locked->placements()->findOrFail($row['id']);
-                $placement->fill(collect($row)->only(['meta_ad_id', 'pixel_id', 'impressions', 'clicks'])->all());
-                if ($data['status'] === 'active' && (! $placement->pixel_id || ! $placement->meta_ad_id)) {
+                $placement->fill(collect($row)->only(['pixel_id', 'impressions', 'clicks'])->all());
+                if ($data['status'] === 'active' && ! $placement->pixel_id) {
                     throw ValidationException::withMessages([
-                        "placements.$index.pixel_id" => 'Isi Meta Ad ID dan Meta Pixel ID untuk iklan “'.$placement->title.'” sebelum mulai tayang.',
+                        "placements.$index.pixel_id" => 'Isi Meta Pixel ID untuk iklan “'.$placement->title.'” sebelum mulai tayang.',
                     ]);
                 }
                 $hasMetrics = $hasMetrics || $placement->isDirty(['impressions', 'clicks']);
@@ -149,6 +160,7 @@ class AdminGrowAdController extends Controller
                 $locked->metrics_updated_at = now();
             }
             $locked->save();
+            $setting->update(['meta_ad_id' => $data['meta_ad_id']]);
         });
 
         return back()->with('success', 'Penyiapan dan performa iklan diperbarui.');

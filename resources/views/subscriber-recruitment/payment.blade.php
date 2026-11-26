@@ -58,7 +58,7 @@
                 </div>
             </dl>
             <p class="recruitment-payment-help" x-cloak x-show="quote && !quote.merchant_covers_fee">PPN hanya dihitung dari biaya transaksi, bukan harga kelas.</p>
-            <p class="recruitment-payment-help" x-show="['gopay', 'shopeepay'].includes(paymentMethod)">Untuk GoPay atau ShopeePay, buka halaman ini di ponsel agar bisa melanjutkan ke aplikasi e-wallet.</p>
+            <p class="recruitment-payment-help" x-cloak x-show="['gopay', 'shopeepay'].includes(paymentMethod)">Untuk pembayaran e-wallet, buka halaman ini di ponsel agar bisa melanjutkan ke aplikasinya.</p>
 
             @if (session('payment_error'))
                 <p class="recruitment-checkout-status" role="alert">{{ session('payment_error') }}</p>

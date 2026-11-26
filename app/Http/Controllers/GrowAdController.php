@@ -7,6 +7,7 @@ use App\Models\GrowAdContent;
 use App\Models\GrowAdPlacement;
 use App\Models\GrowAdSetting;
 use App\Models\RecruitmentLead;
+use App\Services\GatewayPricing;
 use App\Services\GrowAdPaymentUpdater;
 use App\Services\GrowAdPricing;
 use App\Services\MidtransService;
@@ -80,7 +81,7 @@ class GrowAdController extends Controller
         return redirect()->route($campaign->status === 'draft' ? 'grow-ads.budget' : 'grow-ads.show', $campaign);
     }
 
-    public function budget(Request $request, GrowAdCampaign $campaign, GrowAdPricing $pricing)
+    public function budget(Request $request, GrowAdCampaign $campaign, GrowAdPricing $pricing, GatewayPricing $gateway)
     {
         $this->authorizeOwner($request, $campaign);
         if ($campaign->status !== 'draft') {
@@ -90,10 +91,11 @@ class GrowAdController extends Controller
         return view('grow-ads.budget', [
             'campaign' => $campaign->load('placements'),
             'quote' => $pricing->quote($campaign->daily_budget ?? 50000, $campaign->duration_days ?? 7),
+            'paymentMethodsAvailable' => (bool) $gateway->paymentMethods(),
         ]);
     }
 
-    public function checkout(Request $request, GrowAdCampaign $campaign, GrowAdPricing $pricing, MidtransService $midtrans)
+    public function checkout(Request $request, GrowAdCampaign $campaign, GrowAdPricing $pricing, MidtransService $midtrans, GatewayPricing $gateway)
     {
         $this->authorizeOwner($request, $campaign);
         $data = $request->validate([
@@ -101,14 +103,18 @@ class GrowAdController extends Controller
             'duration_days' => ['required', 'integer', 'min:1', 'max:'.config('grow-ads.max_duration_days')],
         ]);
         if (! config('midtrans.server_key') || ! config('midtrans.client_key')) {
-            return back()->withInput()->with('error', 'Pembayaran belum tersedia. Hubungi Admin untuk konfigurasi Midtrans.');
+            return back()->withInput()->with('error', 'Pembayaran belum tersedia. Silakan hubungi Admin.');
+        }
+        $enabledPayments = $gateway->snapPaymentMethods();
+        if (! $enabledPayments) {
+            return back()->withInput()->with('error', 'Metode pembayaran belum tersedia. Silakan hubungi Admin.');
         }
         if (! $request->user()->whatsapp_url) {
             return back()->withInput()->with('error', 'Lengkapi nomor WhatsApp di profil agar landing page Anda dapat digunakan.');
         }
 
         try {
-            DB::transaction(function () use ($campaign, $data, $pricing, $midtrans) {
+            DB::transaction(function () use ($campaign, $data, $pricing, $midtrans, $enabledPayments) {
                 GrowAdSetting::where('user_id', $campaign->user_id)->lockForUpdate()->firstOrFail();
                 if ($campaign->refresh()->status !== 'draft') {
                     return;
@@ -121,6 +127,7 @@ class GrowAdController extends Controller
                 $locked->midtrans_order_id = 'GADS-'.$locked->uuid;
                 $payload = [
                     'transaction_details' => ['order_id' => $locked->midtrans_order_id, 'gross_amount' => (int) $locked->total_amount],
+                    'enabled_payments' => $enabledPayments,
                     'item_details' => [
                         ['id' => 'grow-ads-budget', 'price' => (int) $locked->ad_budget, 'quantity' => 1, 'name' => 'Budget iklan '.$locked->duration_days.' hari'],
                         ['id' => 'grow-ads-vat', 'price' => (int) $locked->vat_amount, 'quantity' => 1, 'name' => 'PPN '.$locked->vat_percent.'%'],
@@ -146,7 +153,7 @@ class GrowAdController extends Controller
         return redirect()->route('grow-ads.show', $campaign);
     }
 
-    public function show(Request $request, GrowAdCampaign $campaign)
+    public function show(Request $request, GrowAdCampaign $campaign, GatewayPricing $gateway)
     {
         $this->authorizeOwner($request, $campaign);
         if ($campaign->status === 'draft') {
@@ -163,6 +170,8 @@ class GrowAdController extends Controller
 
         return response()->view('grow-ads.show', [
             'campaign' => $campaign, 'registeredCount' => $registeredCount, 'paidCount' => $paidCount,
+            'snapPaymentMethods' => $gateway->snapPaymentMethods(),
+            'snapUiMode' => isset($gateway->paymentMethods()['gopay_qris']) ? 'auto' : 'deeplink',
             'funnel' => [
                 'AddPaymentInfo' => $campaign->placements->sum('form_cta_clicks'),
                 'AddToCart' => $adLeads->whereNotNull('event_checkout_id')->count(),

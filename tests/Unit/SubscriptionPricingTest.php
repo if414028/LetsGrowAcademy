@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Services\GatewayPricing;
 use App\Services\SubscriptionPricing;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -54,9 +55,20 @@ class SubscriptionPricingTest extends TestCase
 
     public function test_qris_remains_merchant_funded_when_its_fee_changes(): void
     {
+        config()->set('subscription.enabled_payment_methods', ['gopay_qris']);
         config()->set('subscription.payment_methods.gopay_qris.fee_basis_points', 100);
         $quote = app(SubscriptionPricing::class)->quote(6, 'gopay_qris');
         $this->assertTrue($quote['merchant_covers_fee']);
         $this->assertSame(300000, $quote['total']);
+    }
+
+    public function test_checkout_channel_mapping_removes_duplicates_and_has_no_fallback_when_disabled(): void
+    {
+        config()->set('subscription.enabled_payment_methods', ['gopay_qris', 'gopay', 'bni_va']);
+        $gateway = app(GatewayPricing::class);
+        $this->assertEqualsCanonicalizing(['gopay', 'bni_va'], $gateway->snapPaymentMethods());
+
+        config()->set('subscription.enabled_payment_methods', []);
+        $this->assertSame([], $gateway->snapPaymentMethods());
     }
 }

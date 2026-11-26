@@ -112,7 +112,7 @@
                         <h2 class="text-lg font-extrabold text-amber-950">Pembayaran belum selesai</h2>
                         <p class="mt-1 text-sm leading-6 text-amber-900/75">
                             Checkout {{ $pendingSubscription->duration_months }} bulan senilai Rp {{ number_format($pendingSubscription->amount, 0, ',', '.') }} sudah dibuat.
-                            Subscription akan aktif otomatis setelah pembayaran dikonfirmasi Midtrans.
+                            Subscription akan aktif otomatis setelah pembayaran terverifikasi.
                         </p>
                         @if ($pendingSubscription->pricing_details)
                             <div class="mt-4 max-w-md rounded-xl bg-white/70 p-4">
@@ -193,6 +193,7 @@
                         <label for="subscription-payment-method" class="block text-sm font-bold text-slate-700">Metode pembayaran</label>
                         <select id="subscription-payment-method" name="payment_method" x-model="paymentMethod" required
                             aria-describedby="subscription-fee-help @error('payment_method') subscription-method-error @enderror"
+                            @error('payment_method') aria-invalid="true" @enderror
                             @disabled(! $paymentMethods)
                             class="mt-2 min-h-12 w-full rounded-xl border-slate-300 bg-white text-sm text-slate-900 focus:border-amber-400 focus:ring-amber-400">
                             @foreach (collect($paymentMethods)->groupBy('group', preserveKeys: true) as $group => $methods)
@@ -208,7 +209,7 @@
 
                         @if ($initialQuote)
                             <p id="subscription-fee-help" class="mt-3 text-sm leading-6 text-slate-500"
-                                x-text="quote?.merchant_covers_fee ? 'Biaya QRIS ' + (quote.fee_basis_points / 100).toLocaleString('id-ID') + '% ditanggung merchant. Tidak ada biaya tambahan untuk kamu.' : 'Tarif gateway: ' + (quote?.fee_basis_points > 0 ? (quote.fee_basis_points / 100).toLocaleString('id-ID') + '% dari total pembayaran' : money(quote?.fixed_fee) + ' per transaksi') + ', belum termasuk PPN.'">
+                                x-text="quote?.merchant_covers_fee ? 'Tidak ada biaya tambahan untuk metode ini.' : 'Biaya transaksi: ' + (quote?.fee_basis_points > 0 ? (quote.fee_basis_points / 100).toLocaleString('id-ID') + '% dari total pembayaran' : money(quote?.fixed_fee) + ' per transaksi') + ', belum termasuk PPN.'">
                                 Biaya transaksi dan PPN menyesuaikan metode pilihanmu. Lihat total pada rincian pembayaran.
                             </p>
                             <p class="mt-2 text-xs leading-5 text-slate-500" x-show="quote?.fee_basis_points > 0 && !quote?.merchant_covers_fee">
@@ -219,16 +220,15 @@
                         @endif
 
                         <div class="mt-5 rounded-2xl border border-blue-100 bg-blue-50 p-5">
-                            <p class="font-extrabold text-blue-950">Pembayaran aman melalui Midtrans</p>
-                            <p class="mt-2 text-sm leading-6 text-blue-900/75">Periksa durasi, metode, dan total pembayaran, lalu selesaikan instruksi di popup Midtrans. Subscription aktif otomatis setelah pembayaran berhasil.</p>
-                            <p class="mt-2 text-xs leading-5 text-blue-900/75" x-show="['gopay', 'shopeepay'].includes(paymentMethod)">Untuk GoPay dan ShopeePay, buka halaman ini di ponsel agar bisa melanjutkan ke aplikasi e-wallet.</p>
+                            <p class="font-extrabold text-blue-950">Selesaikan pembayaran</p>
+                            <p class="mt-2 text-sm leading-6 text-blue-900/75">Periksa durasi, metode, dan total pembayaran. Setelah menekan Bayar Sekarang, ikuti petunjuk pembayaran yang muncul. Subscription aktif otomatis setelah pembayaran terverifikasi.</p>
+                            <p class="mt-2 text-xs leading-5 text-blue-900/75" x-cloak x-show="['gopay', 'shopeepay'].includes(paymentMethod)">Untuk pembayaran e-wallet, buka halaman ini di ponsel agar bisa melanjutkan ke aplikasinya.</p>
                         </div>
 
                         <button type="submit" @disabled(! $paymentMethods) class="mt-6 min-h-11 w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
                             Bayar Sekarang
                         </button>
                     </form>
-                    <p class="mt-3 text-center text-xs leading-5 text-slate-400">Kamu akan melihat popup pembayaran resmi Midtrans.</p>
                 </section>
             </div>
         @endif

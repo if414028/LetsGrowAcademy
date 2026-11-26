@@ -9,7 +9,7 @@ Grow Ads berada di menu Subscription untuk Health Planner dan Health Manager den
 3. Atur budget harian dan jumlah hari. Kalkulasi: `budget harian × hari + pembulatan ke atas PPN 11% + biaya layanan aplikasi Rp5.000`. Budget merupakan total untuk seluruh konten dalam kampanye.
 4. Checkout membuat order Midtrans Snap. Halaman pembayaran bisa dibuka kembali dan status dapat diperiksa. Browser callback tidak pernah menandai pembayaran berhasil tanpa verifikasi server.
 5. Pembayaran terverifikasi mengubah status menjadi **Sedang disiapkan**. Durasi belum dimulai.
-6. Admin melengkapi Pixel ID dan Meta Ad ID, kemudian menjalankan kampanye. Waktu mulai dan akhir ditetapkan sekali; penyimpanan berikutnya tidak mengulang durasi.
+6. Admin melengkapi Meta Ad ID satu kali per pengguna di **Penyiapan iklan** dan Pixel ID per konten, kemudian menjalankan kampanye. Waktu mulai dan akhir ditetapkan sekali; penyimpanan berikutnya tidak mengulang durasi.
 7. Dashboard menampilkan tayangan, klik, pendaftar, pembayaran event, performa setiap konten, landing page, dan rincian pembayaran.
 
 ## Pembayaran
@@ -36,9 +36,11 @@ fastcgi_param PHP_VALUE "upload_max_filesize=200M\npost_max_size=210M";
 
 Acuan konfigurasi: [batas body Nginx](https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size) dan [override PHP melalui FastCGI](https://www.php.net/manual/en/install.fpm.configuration.php).
 - Arsip dan perubahan koleksi tidak mengganti snapshot konten yang dipilih dalam kampanye. Media lama dipertahankan untuk kampanye tersebut.
-- Buka kampanye yang sudah dibayar. Di bagian **Konten & data Meta Ads**, isi Meta Ad ID dan Meta Pixel ID berupa angka untuk setiap iklan. Iklan bisa memakai pixel yang sama atau berbeda.
+- Buka kampanye yang sudah dibayar. Di bagian **Penyiapan iklan**, isi Meta Ad ID berupa 5–40 digit angka satu kali untuk pengguna tersebut. ID disimpan di pengaturan Grow Ads pengguna dan otomatis terisi pada kampanye lainnya. Istilah Meta Ad ID mengikuti field operasional aplikasi; ID ini tidak dipakai untuk mengambil data dari API Meta.
+- Migrasi menyalin Meta Ad ID lama jika seluruh nilai yang terisi milik pengguna sama. Jika nilai lama berbeda, field baru dibiarkan kosong dan halaman Admin menampilkan ID lama untuk diperiksa. Nilai pada iklan lama tetap disimpan.
+- Di bagian **Konten & data Meta Ads**, isi angka Meta Pixel ID dari **Events Manager** untuk setiap konten, sesuai pixel yang digunakan iklannya di Meta Ads. Cukup salin ID, bukan seluruh kode JavaScript. Beberapa iklan boleh memakai pixel yang sama.
 - Salin **tautan tujuan iklan untuk konten ini** ke CTA Meta Ads. Tautan tersebut menuju landing page rekrutmen yang sudah ada dan ditandatangani server.
-- Setelah penyiapan di Meta selesai, pilih **Sedang berjalan**. Selama periode kampanye, tautan iklan yang valid memuat pixel yang diisi untuk iklan tersebut. Migrasi menyalin Pixel ID kampanye lama ke setiap iklan terkait.
+- Setelah penyiapan di Meta selesai, pilih **Sedang berjalan**. Selama periode kampanye, tautan iklan yang valid memuat pixel yang diisi untuk iklan tersebut. Perubahan Pixel ID yang disimpan otomatis dipakai saat tautan konten yang sama dibuka kembali; tidak perlu mengganti tautan atau mengedit kode landing page. Perubahan ini tidak mengubah pilihan pixel di Meta Ads, jadi pastikan keduanya sesuai. Migrasi Pixel sebelumnya menyalin Pixel ID kampanye lama ke setiap iklan terkait.
 - Perbarui angka kumulatif tayangan dan klik dari Meta Ads. Keduanya boleh kosong; nilai yang belum tersedia ditampilkan `—`. Waktu pembaruan ditampilkan kepada pemilik.
 - Form minat mencatat calon peserta dan membuka pembayaran event: kelas Rp88.000 dengan biaya transaksi dan PPN sesuai metode pilihan peserta, mengikuti kalkulator subscription. Tagihan lama mempertahankan nominal aslinya. Pendaftaran online terkonfirmasi setelah status pembayaran diverifikasi. Admin masih bisa memperbarui status pendaftaran lama yang dicatat sebelum checkout online.
 

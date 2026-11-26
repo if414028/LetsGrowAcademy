@@ -280,7 +280,7 @@
     .ga-section-heading { flex-wrap: wrap; }
     .ga-content-grid { grid-template-columns: 1fr; }
     .ga-stepper { padding-bottom: 1rem; }
-    .ga-stepper ol { gap: .5rem; }
+    .ga-stepper ol { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
     .ga-stepper li { flex-direction: column; align-items: flex-start; font-size: .65rem; gap: .6rem; }
     .ga-stepper li > span:last-child { max-width: 5.5rem; }
     .ga-panel { padding: 1.25rem; }
