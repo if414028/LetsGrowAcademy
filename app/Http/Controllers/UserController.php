@@ -102,6 +102,15 @@ class UserController extends Controller
         // Roles
         $user->load(['roles', 'primaryAccount.roles']);
 
+        $secondaryAccounts = collect();
+        if (!$user->is_secondary_account) {
+            $secondaryAccounts = $user->secondaryAccounts()
+                ->where('is_secondary_account', true)
+                ->with('roles')
+                ->orderBy('name')
+                ->get(['id', 'name', 'email']);
+        }
+
         // Parent (referrer)
         $parentHierarchy = UserHierarchy::with('parentUser')
             ->where('child_user_id', $user->id)
@@ -146,6 +155,7 @@ class UserController extends Controller
 
         return view('users.show', compact(
             'user',
+            'secondaryAccounts',
             'parentUser',
             'childrenCount',
             'directReports',

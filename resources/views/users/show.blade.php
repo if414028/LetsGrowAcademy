@@ -241,6 +241,26 @@
                                 </div>
                             </div>
                         </div>
+                    @elseif ($secondaryAccounts->isNotEmpty())
+                        <section class="md:col-span-2 rounded-xl border border-blue-100 bg-blue-50/60 p-4"
+                            aria-labelledby="secondary-accounts-title">
+                            <h3 id="secondary-accounts-title" class="text-sm font-semibold text-gray-900">Secondary Accounts</h3>
+
+                            <ul role="list" class="mt-2 divide-y divide-blue-100">
+                                @foreach ($secondaryAccounts as $secondaryAccount)
+                                    <li class="py-3 first:pt-0 last:pb-0 break-words">
+                                        <p class="text-base font-semibold text-gray-900">{{ $secondaryAccount->name }}</p>
+                                        <p class="mt-0.5 text-sm text-gray-600">
+                                            {{ $secondaryAccount->email }}
+                                            @if ($secondaryAccount->roles->isNotEmpty())
+                                                <span aria-hidden="true">&middot;</span>
+                                                {{ $secondaryAccount->getRoleNames()->join(', ') }}
+                                            @endif
+                                        </p>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </section>
                     @endif
 
 

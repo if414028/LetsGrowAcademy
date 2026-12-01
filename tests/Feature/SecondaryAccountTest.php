@@ -185,7 +185,66 @@ class SecondaryAccountTest extends TestCase
             ->assertOk()
             ->assertSee('Primary Account')
             ->assertSee('Primary HM Name')
-            ->assertSee('primary.hm@example.com');
+            ->assertSee('primary.hm@example.com')
+            ->assertDontSee('Secondary Accounts');
+    }
+
+    public function test_linked_secondary_accounts_are_visible_from_profile_and_users_list(): void
+    {
+        $admin = $this->user('Head Admin');
+        $manager = $this->user('Health Manager');
+        $primary = $this->user('Health Planner', ['health_manager_id' => $manager->id]);
+        $otherPrimary = $this->user('Health Planner');
+        $this->user('Health Planner', [
+            'name' => 'Zara Secondary',
+            'email' => 'zara.secondary@example.com',
+            'is_secondary_account' => true,
+            'primary_account_id' => $primary->id,
+        ]);
+        $this->user('Health Manager', [
+            'name' => 'Ari Secondary',
+            'email' => 'ari.secondary@example.com',
+            'status' => 'Inactive',
+            'is_secondary_account' => true,
+            'primary_account_id' => $primary->id,
+        ]);
+        $this->user('Health Planner', [
+            'email' => 'unrelated.secondary@example.com',
+            'is_secondary_account' => true,
+            'primary_account_id' => $otherPrimary->id,
+        ]);
+
+        $this->actingAs($primary)
+            ->followingRedirects()
+            ->get(route('profile'))
+            ->assertOk()
+            ->assertSee('Secondary Accounts')
+            ->assertSeeTextInOrder([
+                'Ari Secondary', 'ari.secondary@example.com', 'Health Manager',
+                'Zara Secondary', 'zara.secondary@example.com', 'Health Planner',
+            ])
+            ->assertDontSee('unrelated.secondary@example.com');
+
+        $this->actingAs($admin)
+            ->get(route('users.show', $primary))
+            ->assertOk()
+            ->assertSee('Secondary Accounts')
+            ->assertSee('ari.secondary@example.com')
+            ->assertSee('zara.secondary@example.com');
+
+        $this->actingAs($manager)
+            ->get(route('users.index'))
+            ->assertOk()
+            ->assertSee('href="'.route('users.show', $primary).'"', false);
+
+        $this->get(route('users.show', $primary))
+            ->assertOk()
+            ->assertSee('Secondary Accounts')
+            ->assertSee('ari.secondary@example.com')
+            ->assertSee('zara.secondary@example.com')
+            ->assertDontSee('unrelated.secondary@example.com');
+
+        $this->get(route('users.show', $otherPrimary))->assertForbidden();
     }
 
     public function test_admin_can_change_primary_user_into_secondary_user(): void
