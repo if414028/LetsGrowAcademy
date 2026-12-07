@@ -218,31 +218,7 @@
                     </div>
                 </div>
 
-                <div class="md:col-span-2">
-                    <label class="text-sm font-semibold text-gray-700">Banner (Opsional)</label>
-
-                    @if ($bannerSrc)
-                        <div class="mt-2 flex items-center gap-3">
-                            <img src="{{ $bannerSrc }}" alt="Banner"
-                                class="h-16 w-16 rounded-xl border object-cover">
-                            <label class="inline-flex items-center gap-2 text-sm text-gray-700">
-                                <input type="checkbox" name="remove_banner" value="1"
-                                    class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                    {{ old('remove_banner') ? 'checked' : '' }}>
-                                Hapus banner
-                            </label>
-                        </div>
-                    @endif
-
-                    <input type="file" name="banner" accept="image/*"
-                        class="mt-2 block w-full text-sm text-gray-600
-                            file:mr-4 file:rounded-xl file:border-0 file:bg-gray-100
-                            file:px-4 file:py-2 file:text-sm file:font-semibold
-                            file:text-gray-700 hover:file:bg-gray-200">
-                    <p class="mt-2 text-xs text-gray-500">
-                        Jika diupload, akan mengganti banner sebelumnya.
-                    </p>
-                </div>
+                @include('contests.partials.banner')
 
                 <div id="rules_133" class="md:col-span-2 {{ $isQualifier ? '' : 'hidden' }}">
                     <div class="rounded-2xl border bg-purple-50 p-5">

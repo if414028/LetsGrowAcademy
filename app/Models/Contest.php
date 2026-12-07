@@ -12,6 +12,8 @@ class Contest extends Model
 {
     use HasFactory, SoftDeletes;
 
+    public const BANNER_MAX_SIZE_KB = 2048;
+
     protected $fillable = [
         'title',
         'description',

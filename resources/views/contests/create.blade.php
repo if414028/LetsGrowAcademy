@@ -184,15 +184,7 @@
                     </div>
                 </div>
 
-                <div class="md:col-span-2">
-                    <label class="text-sm font-semibold text-gray-700">Banner (Opsional)</label>
-                    <input type="file" name="banner" accept="image/*"
-                        class="mt-1 block w-full text-sm text-gray-600
-                            file:mr-4 file:rounded-xl file:border-0 file:bg-gray-100
-                            file:px-4 file:py-2 file:text-sm file:font-semibold
-                            file:text-gray-700 hover:file:bg-gray-200">
-                    <p class="mt-2 text-xs text-gray-500">Jika diupload, akan disimpan ke storage (public).</p>
-                </div>
+                @include('contests.partials.banner')
 
                 <div id="rules_133" class="md:col-span-2 hidden">
                     <div class="rounded-2xl border bg-purple-50 p-5">

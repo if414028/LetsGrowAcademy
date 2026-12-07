@@ -172,7 +172,7 @@ class ContestController extends Controller
                 Rule::requiredIf(fn() => in_array($request->input('product_filter_type'), ['all', 'exclude'], true)),
             ],
             'reward' => ['nullable', 'string', 'max:255'],
-            'banner' => ['nullable', 'image', 'max:2048'],
+            'banner' => ['nullable', 'image', 'max:' . Contest::BANNER_MAX_SIZE_KB],
 
             'type' => ['nullable', 'in:leaderboard,qualifier'],
 
@@ -594,7 +594,7 @@ class ContestController extends Controller
                 Rule::requiredIf(fn() => in_array($request->input('product_filter_type'), ['all', 'exclude'], true)),
             ],
             'reward' => ['nullable', 'string', 'max:255'],
-            'banner' => ['nullable', 'image', 'max:2048'],
+            'banner' => ['nullable', 'image', 'max:' . Contest::BANNER_MAX_SIZE_KB],
             'remove_banner' => ['nullable', 'boolean'],
 
             'type' => ['nullable', 'in:leaderboard,qualifier'],
