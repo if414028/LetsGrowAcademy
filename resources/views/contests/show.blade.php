@@ -160,7 +160,7 @@
                         {{ $maxInstall }}
                     </div>
                     <div class="mt-1 text-xs text-gray-500">
-                        SO dihitung dari key-in date pada periode kontes.
+                        NS dihitung berdasarkan tanggal instalasi dalam periode kontes hingga batas ini.
                     </div>
                 </div>
 

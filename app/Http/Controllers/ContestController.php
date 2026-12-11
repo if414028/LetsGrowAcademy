@@ -940,9 +940,8 @@ class ContestController extends Controller
             ->join('products', 'products.id', '=', 'sales_order_items.product_id')
             ->whereIn('sales_orders.sales_user_id', $hpIds)
             ->where('sales_orders.status', 'selesai')
-            ->whereBetween('sales_orders.key_in_at', [$from, $to])
-            ->whereNotNull('sales_orders.install_date')
-            ->where('sales_orders.install_date', '<=', $maxInstallDate);
+            ->whereBetween('sales_orders.install_date', [$from->toDateString(), $to->toDateString()])
+            ->where('sales_orders.install_date', '<=', $maxInstallDate->toDateString());
 
         // filter produk untuk specific / exclude
         $this->applyContestProductFilter($baseQuery, $rules);

@@ -99,8 +99,9 @@
                         value="{{ old('max_install_date', optional($contest->max_install_date)->format('Y-m-d')) }}"
                         class="mt-1 w-full rounded-xl border-gray-300 focus:border-blue-500 focus:ring-blue-500">
                     <p class="mt-2 text-xs text-gray-500">
-                        SO dihitung jika key in ada di periode kontes dan tanggal install <= tanggal ini. Jika
-                            dikosongkan, default mengikuti End Date. </p>
+                        NS dihitung jika instalasi terjadi dalam periode kontes dan paling lambat pada tanggal ini.
+                        Jika dikosongkan, batasnya mengikuti End Date.
+                    </p>
                 </div>
 
                 <div class="hidden md:block"></div>
