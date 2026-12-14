@@ -20,7 +20,36 @@
                 </section>
                 <section class="ga-panel"><h2>Konten & data Meta Ads</h2><p class="ga-panel-description">Isi Meta Pixel ID untuk masing-masing konten. Gunakan pixel yang sama dengan pengaturan iklannya di Meta Ads. Kosongkan tayangan dan klik jika data belum tersedia.</p>
                     @foreach($campaign->placements as $placement)
-                        <article class="ga-admin-placement"><div class="ga-admin-placement-heading"><div class="ga-editor-preview">@include('grow-ads.partials.media', ['item' => $placement])</div><div><h3>{{ $placement->title }}</h3><p>{{ $placement->description }}</p></div></div>
+                        <article class="ga-admin-placement">
+                            <div class="ga-admin-placement-heading" x-data>
+                                <div class="ga-admin-placement-preview" x-ref="previewFrame">
+                                    @include('grow-ads.partials.media', ['item' => $placement])
+                                    <button type="button" class="ga-media-preview-trigger" x-cloak x-ref="previewTrigger"
+                                        aria-haspopup="dialog" aria-controls="ga-media-dialog-{{ $placement->id }}"
+                                        @click="
+                                            $refs.previewFrame.querySelector('video')?.pause();
+                                            $refs.mediaDialog.querySelector('video')?.setAttribute('preload', 'metadata');
+                                            $refs.mediaDialog.showModal()
+                                        ">
+                                        <x-grow-ad-icon name="eye" /> Lihat detail<span class="sr-only"> {{ $placement->title }}</span>
+                                    </button>
+                                </div>
+                                <div class="ga-admin-placement-copy"><h3>{{ $placement->title }}</h3><p>{{ $placement->description }}</p></div>
+
+                                <dialog id="ga-media-dialog-{{ $placement->id }}" class="ga-media-dialog" x-ref="mediaDialog"
+                                    aria-labelledby="ga-media-title-{{ $placement->id }}" @click.self="$el.close()"
+                                    @close="$el.querySelector('video')?.pause(); $refs.previewTrigger.focus()">
+                                    <div>
+                                        <header class="ga-media-dialog-header">
+                                            <h3 id="ga-media-title-{{ $placement->id }}">{{ $placement->title }}</h3>
+                                            <button type="button" class="ga-button ga-button--secondary" @click="$refs.mediaDialog.close()" autofocus>Tutup</button>
+                                        </header>
+                                        <div class="ga-media-dialog-stage">
+                                            @include('grow-ads.partials.media', ['item' => $placement, 'preload' => 'none'])
+                                        </div>
+                                    </div>
+                                </dialog>
+                            </div>
                             <input type="hidden" name="placements[{{ $loop->index }}][id]" value="{{ $placement->id }}">
                             <div class="ga-field"><label for="link-{{ $placement->id }}">Tautan tujuan iklan untuk konten ini</label><div class="ga-copy" x-data="growAdCopy"><input id="link-{{ $placement->id }}" readonly value="{{ $placement->landingUrl() }}" @focus="$event.target.select()"><button type="button" class="ga-button ga-button--secondary" @click="copy($el.previousElementSibling)" x-text="copied ? 'Tersalin' : 'Salin tautan'">Salin tautan</button><p x-show="message" x-text="message" x-cloak role="status"></p></div></div>
                             <div class="ga-field">
