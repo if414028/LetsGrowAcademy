@@ -11,10 +11,16 @@
 <body class="recruitment-page recruitment-community-page">
     <main class="recruitment-checkout" aria-labelledby="checkout-title">
         <div class="recruitment-checkout-card" x-data="recruitmentPayment(@js($checkoutConfig))">
-            <div class="recruitment-brand">
-                <img src="{{ asset('images/recruitment/letsgrow-logo.png') }}" alt="" width="44" height="44">
-                <span>Let's Grow<span>COMMUNITY</span></span>
-            </div>
+            <header class="recruitment-checkout-header">
+                <div class="recruitment-brand">
+                    <img src="{{ asset('images/recruitment/letsgrow-logo.png') }}" alt="" width="44" height="44">
+                    <span>Let's Grow<span>COMMUNITY</span></span>
+                </div>
+                <button type="button" class="recruitment-text-link" x-cloak x-ref="backButton"
+                    aria-haspopup="dialog" aria-controls="checkout-back-dialog" @click="$refs.backDialog.showModal()">
+                    <x-recruitment-icon class="rotate-180" /> Kembali
+                </button>
+            </header>
             <h1 id="checkout-title">Pembayaran kelas</h1>
             <p class="recruitment-checkout-intro">Selesaikan pembayaran untuk mengonfirmasi pendaftaran Anda.</p>
             <p class="recruitment-registration-code">Kode pendaftaran: <strong>{{ $lead->registrationId() }}</strong></p>
@@ -80,12 +86,27 @@
             @if ($payment?->status === 'pending')
                 <a class="recruitment-checkout-refresh" href="{{ route('subscriber-recruitment.payment.return', [$lead->source_slug, $lead->event_checkout_id]) }}">Cek status pembayaran</a>
             @endif
-            @if ($crmWhatsappUrl)
+            @if ($checkoutWhatsappUrl)
                 <div class="recruitment-chat-action">
-                    <a class="recruitment-button recruitment-button-light" href="{{ $crmWhatsappUrl }}" target="_blank" rel="noopener noreferrer">Chat via WhatsApp <x-recruitment-icon name="chat" /></a>
+                    <a class="recruitment-button recruitment-button-light" href="{{ $checkoutWhatsappUrl }}" target="_blank" rel="noopener noreferrer">Chat via WhatsApp <x-recruitment-icon name="chat" /></a>
                     <p>Tekan Kirim di WhatsApp agar tim dapat membantu pendaftaran dan pembayaran Anda.</p>
                 </div>
             @endif
+
+            <dialog id="checkout-back-dialog" class="recruitment-checkout-dialog" x-ref="backDialog"
+                aria-labelledby="checkout-back-title" @click.self="$el.close()" @close="$refs.backButton.focus()">
+                <div class="recruitment-checkout-dialog-content">
+                    <h2 id="checkout-back-title" tabindex="-1" autofocus>Apakah anda yakin ingin kembali?</h2>
+                    <div class="recruitment-checkout-dialog-actions">
+                        <a class="recruitment-button" href="{{ route('subscriber-recruitment.show', $lead->source_slug) }}">Ya</a>
+                        <a class="recruitment-button recruitment-checkout-inquiry"
+                            href="{{ route('subscriber-recruitment.payment.contact-admin', [$lead->source_slug, $lead->event_checkout_id]) }}"
+                            target="_blank" rel="noopener noreferrer" @click="$refs.backDialog.close()">
+                            <x-recruitment-icon name="chat" /> Tanya Admin Untuk Info Lebih Detail
+                        </a>
+                    </div>
+                </div>
+            </dialog>
         </div>
     </main>
     @if ($lead->event_payment_status !== 'refunded')

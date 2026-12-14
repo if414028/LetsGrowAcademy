@@ -267,9 +267,6 @@
 .recruitment-form-helper { text-align: center; font-size: .75rem; line-height: 1.8; color: #617985; margin-top: 1rem !important; }
 .recruitment-form-errors { color: #963636; background: #fff5f5; border: 1px solid #efcccc; border-radius: 12px; padding: 1rem 1.2rem; margin-top: 1.5rem; font-size: .8rem; }
 .recruitment-form-errors ul { list-style: disc; margin: .4rem 0 0; padding-left: 1.2rem; }
-.recruitment-privacy { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--recruitment-line); color: #617985; font-size: .75rem; }
-.recruitment-privacy summary { font-weight: 800; cursor: pointer; min-height: 44px; padding-block: .75rem; }
-.recruitment-privacy p { margin-top: .6rem; line-height: 1.9; }
 .recruitment-footer { border-top: 1px solid var(--recruitment-line); padding-block: 1.5rem; background: #fff; color: var(--recruitment-muted); font-size: .8125rem; }
 .recruitment-footer-content { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 1.5rem 3rem; }
 .recruitment-footer-content > div:first-child { max-width: 44rem; }

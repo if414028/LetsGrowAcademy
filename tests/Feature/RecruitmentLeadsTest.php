@@ -42,7 +42,7 @@ class RecruitmentLeadsTest extends TestCase
             'activity' => 'Karyawan',
             'interest' => 'Memahami skema komisi',
         ]);
-        $this->assertNotNull($lead->consented_at);
+        $this->assertNull($lead->consented_at);
         $this->assertTrue($lead->owner->is($owner));
         $this->assertDatabaseCount('customers', 0);
 
@@ -64,7 +64,7 @@ class RecruitmentLeadsTest extends TestCase
             ->assertSee('Peminat Milik HM')->assertDontSee('Peminat Milik HP')
             ->assertDontSee('Customer Lama')
             ->assertSee('Jakarta Selatan')->assertSee('Memahami skema komisi')
-            ->assertSee('Karyawan')->assertSee('Persetujuan data diberikan')
+            ->assertSee('Karyawan')->assertDontSee('Persetujuan data diberikan')
             ->assertSee('/rekrutmen/'.$hm->landing_page_slug, false);
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
 
@@ -111,8 +111,8 @@ class RecruitmentLeadsTest extends TestCase
     {
         $owner = $this->subscriber('Nadia');
         $this->post(route('subscriber-recruitment.submit', $owner->landing_page_slug), $this->form([
-            'phone_number' => 'invalid', 'consent' => '0',
-        ]))->assertSessionHasErrors(['phone_number', 'consent']);
+            'phone_number' => 'invalid',
+        ]))->assertSessionHasErrors(['phone_number']);
         $owner->subscriptions()->update(['ends_at' => now()->subSecond()]);
         $this->post(route('subscriber-recruitment.submit', $owner->landing_page_slug), $this->form())->assertNotFound();
         $this->assertDatabaseCount('recruitment_leads', 0);
@@ -161,7 +161,8 @@ class RecruitmentLeadsTest extends TestCase
         $this->actingAs($owner)->get(route('subscriber-recruitment.leads'))
             ->assertOk()->assertViewHas('leadCount', 17)
             ->assertViewHas('leads', fn ($leads) => $leads->total() === 17 && $leads->count() === 15)
-            ->assertSee('Peminat 17')->assertDontSee('Peminat User Lain')->assertDontSee('Data Form Lain');
+            ->assertSee('Peminat 17')->assertDontSee('Peminat User Lain')->assertDontSee('Data Form Lain')
+            ->assertSee('Persetujuan data diberikan');
         $this->actingAs($owner)->get(route('subscriber-recruitment.leads', ['page' => 2]))
             ->assertOk()->assertViewHas('leads', fn ($leads) => $leads->count() === 2)
             ->assertSee('Peminat 01')->assertDontSee('Peminat User Lain');
@@ -187,16 +188,13 @@ class RecruitmentLeadsTest extends TestCase
         return array_merge([
             'full_name' => 'Calon Mitra Rahasia', 'phone_number' => '+62 813-2345-6789',
             'domicile' => 'Jakarta Selatan', 'activity' => 'Karyawan',
-            'interest' => 'Memahami skema komisi', 'consent' => '1',
+            'interest' => 'Memahami skema komisi',
         ], $overrides);
     }
 
     private function savedLead(User $owner, array $overrides = []): RecruitmentLead
     {
-        $values = $this->form();
-        unset($values['consent']);
-
-        return $owner->recruitmentLeads()->create(array_merge($values, [
+        return $owner->recruitmentLeads()->create(array_merge($this->form(), [
             'phone_number' => '6281323456789', 'source' => RecruitmentLead::SOURCE,
             'source_slug' => $owner->landing_page_slug,
             'source_url' => route('subscriber-recruitment.show', $owner->landing_page_slug),

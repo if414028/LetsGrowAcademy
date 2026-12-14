@@ -126,7 +126,7 @@ class SubscriberRecruitmentPageController extends Controller
     {
         // Resolve the owner from the public URL, never from a visitor-supplied user ID or phone.
         $consultant = $this->consultant($slug);
-        $data = $request->only(['full_name', 'phone_number', 'domicile', 'activity', 'interest', 'consent', 'whatsapp_consent']);
+        $data = $request->only(['full_name', 'phone_number', 'domicile', 'activity', 'interest', 'whatsapp_consent']);
         if (is_string($data['phone_number'] ?? null)) {
             $data['phone_number'] = str_replace([' ', '-', '(', ')'], '', $data['phone_number']);
         }
@@ -137,7 +137,6 @@ class SubscriberRecruitmentPageController extends Controller
             'domicile' => ['required', 'string', 'max:120'],
             'activity' => ['required', Rule::in(config('recruitment.activities'))],
             'interest' => ['nullable', Rule::in(config('recruitment.interests'))],
-            'consent' => ['accepted'],
             'whatsapp_consent' => ['sometimes', 'boolean'],
         ], [
             'required' => ':attribute wajib diisi.',
@@ -145,7 +144,6 @@ class SubscriberRecruitmentPageController extends Controller
             'max' => ':attribute maksimal :max karakter.',
             'in' => 'Pilih :attribute dari pilihan yang tersedia.',
             'phone_number.regex' => 'Gunakan nomor WhatsApp Indonesia yang valid, diawali 08 atau +628.',
-            'consent.accepted' => 'Setujui penggunaan data terlebih dahulu untuk melanjutkan.',
         ], [
             'full_name' => 'Nama lengkap',
             'phone_number' => 'Nomor WhatsApp',
@@ -176,7 +174,6 @@ class SubscriberRecruitmentPageController extends Controller
                 'domicile' => $validated['domicile'],
                 'activity' => $validated['activity'],
                 'interest' => $validated['interest'] ?? null,
-                'consented_at' => now(),
                 'whatsapp_consent' => (bool) ($validated['whatsapp_consent'] ?? false),
                 'whatsapp_consented_at' => ! empty($validated['whatsapp_consent']) ? now() : null,
                 'whatsapp_consent_version' => config('recruitment.form.whatsapp_consent_version'),

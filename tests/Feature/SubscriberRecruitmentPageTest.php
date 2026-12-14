@@ -211,11 +211,13 @@ class SubscriberRecruitmentPageTest extends TestCase
         $pay = route('subscriber-recruitment.payment.pay', $parameters);
         $return = route('subscriber-recruitment.payment.return', $parameters);
         $success = route('subscriber-recruitment.thank-you', $parameters);
+        $contactAdmin = route('subscriber-recruitment.payment.contact-admin', $parameters);
         $response->assertRedirect($checkout);
         $this->get($checkout)->assertOk()
             ->assertSeeInOrder(['Harga kelas', 'Rp88.000', 'Biaya tambahan', 'Rp4.440', 'Total pembayaran', 'Rp92.440', 'Bayar'])
             ->assertDontSee('Midtrans')->assertDontSee('Calon Mitra');
         $this->get($success)->assertRedirect($checkout);
+        $this->get($return.'?transaction_status=pending')->assertRedirect($checkout);
         $this->get(route('subscriber-recruitment.thank-you', [$other->landing_page_slug, $lead->event_checkout_id]))->assertNotFound();
         $this->get(route('subscriber-recruitment.thank-you', $owner->landing_page_slug))->assertNotFound();
 
@@ -235,17 +237,30 @@ class SubscriberRecruitmentPageTest extends TestCase
         $status = ['order_id' => $payment->midtrans_order_id, 'gross_amount' => '92440.00', 'status_code' => '200'];
         $gateway->shouldReceive('transactionStatus')->with($payment->midtrans_order_id)
             ->twice()->andReturn((object) ($status + ['transaction_status' => 'pending']), (object) ($status + ['transaction_status' => 'settlement']));
-        $this->get($return.'?transaction_status=settlement')->assertRedirect($checkout);
+        $help = 'Halo DYNI, saya Calon Mitra, pembayaran saya untuk seminar DYNI belum berhasil. Boleh dibantu?';
+        $this->get($return.'?transaction_status=settlement')
+            ->assertRedirect('https://wa.me/628119717127?text='.rawurlencode($help))
+            ->assertHeader('Referrer-Policy', 'no-referrer');
         $this->assertSame('awaiting_payment', $lead->fresh()->event_payment_status);
+        $inquiry = 'Halo DYNI, saya Calon Mitra, sudah mengisi pendaftaran seminar DYNI dan tertarik mengetahui lebih lanjut mengenai Memahami skema komisi. (Kode: '.$lead->registrationId().')';
+        $this->get($contactAdmin.'?transaction_status=settlement')
+            ->assertRedirect('https://wa.me/628119717127?text='.rawurlencode($inquiry));
+
         $this->get($return)->assertRedirect($success);
         $this->get($success)->assertOk()
             ->assertSee("Let's Grow Community", false)
             ->assertSee('Terima kasih sudah mendaftar!')
-            ->assertSee('Simpan kode pendaftaran Anda untuk keperluan informasi seminar.')
+            ->assertSee('id="registration-whatsapp"', false)
+            ->assertSee('href="'.$contactAdmin.'"', false)
+            ->assertSee('Chat via WhatsApp')
             ->assertDontSee('wa.me', false)
             ->assertDontSee('Calon Mitra')
             ->assertDontSee('<form', false);
         $this->assertSame('paid', $lead->fresh()->event_payment_status);
+        config(['recruitment.event_payment.class_amount' => 99000]);
+        $confirmation = 'Halo DYNI, saya Calon Mitra, sudah mendaftar dan membayar Rp 88.000 untuk seminar DYNI. Saya bersedia menjadi peserta, boleh info lebih lanjut? (Kode: '.$lead->registrationId().')';
+        $this->get($contactAdmin)->assertRedirect('https://wa.me/628119717127?text='.rawurlencode($confirmation))
+            ->assertHeader('Referrer-Policy', 'no-referrer');
         $this->get($success)->assertOk();
         $this->post($pay)->assertStatus(303)->assertRedirect($checkout);
         $this->assertDatabaseCount('recruitment_leads', 1);
@@ -265,7 +280,9 @@ class SubscriberRecruitmentPageTest extends TestCase
         $expired = $lead->eventPayments()->sole();
         $gateway->shouldReceive('transactionStatus')->once()->with($expired->midtrans_order_id)
             ->andReturn((object) ['order_id' => $expired->midtrans_order_id, 'gross_amount' => '92440.00', 'transaction_status' => 'expire']);
-        $this->get(route('subscriber-recruitment.payment.return', [$owner->landing_page_slug, $lead->event_checkout_id]))->assertRedirect();
+        $help = 'Halo DYNI, saya Calon Mitra, pembayaran saya untuk seminar DYNI belum berhasil. Boleh dibantu?';
+        $this->get(route('subscriber-recruitment.payment.return', [$owner->landing_page_slug, $lead->event_checkout_id]))
+            ->assertRedirect('https://wa.me/628119717127?text='.rawurlencode($help));
         $this->assertSame('expired', $expired->fresh()->status);
         $this->assertSame('expired', $lead->fresh()->event_payment_status);
 
@@ -289,14 +306,79 @@ class SubscriberRecruitmentPageTest extends TestCase
         $this->assertTrue($paidAt->equalTo($lead->fresh()->event_paid_at));
     }
 
-    public function test_form_and_privacy_copy_explain_event_registration_and_admin_follow_up(): void
+    public function test_failed_payment_opens_a_whatsapp_help_draft_and_can_be_retried(): void
+    {
+        $owner = $this->subscriber();
+        $name = 'Rina & Budi';
+        $this->post(route('subscriber-recruitment.submit', $owner->landing_page_slug), [
+            ...$this->lead(), 'full_name' => $name,
+        ])->assertStatus(303);
+        $lead = RecruitmentLead::sole();
+        $parameters = [$owner->landing_page_slug, $lead->event_checkout_id];
+        $checkout = route('subscriber-recruitment.payment.show', $parameters);
+        $pay = route('subscriber-recruitment.payment.pay', $parameters);
+        $return = route('subscriber-recruitment.payment.return', $parameters);
+        config(['midtrans.server_key' => 'server-test', 'midtrans.client_key' => 'client-test']);
+        $gateway = $this->mock(MidtransService::class);
+        $gateway->shouldReceive('createSnapTransaction')->twice()->andReturn((object) [
+            'token' => 'event-test', 'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/event-test',
+        ]);
+        $this->post($pay, ['payment_method' => 'bni_va'])->assertStatus(303)->assertRedirect($checkout);
+        $payment = $lead->eventPayments()->sole();
+        $gateway->shouldReceive('transactionStatus')->once()->with($payment->midtrans_order_id)->andReturn((object) [
+            'order_id' => $payment->midtrans_order_id, 'gross_amount' => '92440.00', 'transaction_status' => 'deny',
+        ]);
+
+        $help = "Halo DYNI, saya {$name}, pembayaran saya untuk seminar DYNI belum berhasil. Boleh dibantu?";
+        $this->get($return)->assertRedirect('https://wa.me/628119717127?text='.rawurlencode($help));
+        $this->assertSame('failed', $lead->fresh()->event_payment_status);
+        $this->get($checkout)->assertOk()->assertSee('Pembayaran sebelumnya tidak selesai.')
+            ->assertSee('Chat via WhatsApp')->assertViewHas('checkoutWhatsappUrl', $return);
+        $this->post($pay, ['payment_method' => 'bni_va'])->assertStatus(303)->assertRedirect($checkout);
+        $this->assertDatabaseCount('recruitment_event_payments', 2);
+    }
+
+    public function test_checkout_back_dialog_links_to_the_landing_page_and_drafts_a_message_to_dyni(): void
+    {
+        $owner = $this->subscriber();
+        $name = 'Rina & Budi';
+        $interest = 'Mengenal detail produk & principal';
+        $this->post(route('subscriber-recruitment.submit', $owner->landing_page_slug), [
+            ...$this->lead(), 'full_name' => $name, 'interest' => $interest,
+        ])->assertStatus(303);
+
+        $lead = RecruitmentLead::sole();
+        $parameters = [$owner->landing_page_slug, $lead->event_checkout_id];
+        $landingUrl = route('subscriber-recruitment.show', $owner->landing_page_slug);
+        $contactUrl = route('subscriber-recruitment.payment.contact-admin', $parameters);
+        $this->get(route('subscriber-recruitment.payment.show', $parameters))->assertOk()
+            ->assertSee('aria-controls="checkout-back-dialog"', false)
+            ->assertSee('Apakah anda yakin ingin kembali?')
+            ->assertSee('href="'.$landingUrl.'">Ya</a>', false)
+            ->assertSee('href="'.$contactUrl.'"', false)
+            ->assertSee('Tanya Admin Untuk Info Lebih Detail')
+            ->assertDontSee($name);
+
+        $message = "Halo DYNI, saya {$name}, sudah mengisi pendaftaran seminar DYNI dan tertarik mengetahui lebih lanjut mengenai {$interest}. (Kode: {$lead->registrationId()})";
+        $this->get($contactUrl.'?full_name=Nama+Lain&interest=Topik+Lain')
+            ->assertRedirect('https://wa.me/628119717127?text='.rawurlencode($message))
+            ->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->get(route('subscriber-recruitment.payment.contact-admin', ['slug-lain', $lead->event_checkout_id]))
+            ->assertNotFound();
+        $this->assertDatabaseCount('recruitment_event_payments', 0);
+    }
+
+    public function test_form_displays_optional_whatsapp_consent_and_payment_instructions(): void
     {
         $owner = $this->subscriber();
 
         $this->get(route('subscriber-recruitment.show', $owner->landing_page_slug))
             ->assertOk()
-            ->assertSee("disimpan di database Let's Grow Community untuk didaftarkan ke dalam event", false)
-            ->assertSee('Saya menyetujui penggunaan data yang saya berikan untuk keperluan tindak lanjut dan penyampaian informasi terkait sesi pengenalan peluang ini, sesuai kebijakan privasi yang berlaku.')
+            ->assertDontSee('Saya menyetujui penggunaan data')
+            ->assertDontSee('Informasi penggunaan data')
+            ->assertDontSee('name="consent"', false)
+            ->assertSee('name="whatsapp_consent"', false)
+            ->assertSee('Saya bersedia dihubungi melalui WhatsApp')
             ->assertSee('Lanjutkan ke pembayaran setelah mengirim form.')
             ->assertDontSee('diarahkan ke WhatsApp')
             ->assertDontSee('pesan yang sudah terisi');
@@ -310,9 +392,14 @@ class SubscriberRecruitmentPageTest extends TestCase
 
         $this->post(route('subscriber-recruitment.submit', $owner->landing_page_slug), $data)
             ->assertStatus(303)->assertSessionHasNoErrors();
+
+        $lead = RecruitmentLead::sole();
+        $message = 'Halo DYNI, saya Calon Mitra, sudah mengisi pendaftaran seminar DYNI dan tertarik mengetahui lebih lanjut mengenai seminar ini. (Kode: '.$lead->registrationId().')';
+        $this->get(route('subscriber-recruitment.payment.contact-admin', [$owner->landing_page_slug, $lead->event_checkout_id]))
+            ->assertRedirect('https://wa.me/628119717127?text='.rawurlencode($message));
     }
 
-    public function test_form_requires_valid_contact_details_and_explicit_consent(): void
+    public function test_form_requires_valid_contact_details(): void
     {
         $owner = $this->subscriber();
         $url = route('subscriber-recruitment.show', $owner->landing_page_slug);
@@ -320,7 +407,8 @@ class SubscriberRecruitmentPageTest extends TestCase
         $this->post(route('subscriber-recruitment.submit', $owner->landing_page_slug), [
             'full_name' => '', 'phone_number' => 'not-a-phone', 'domicile' => '', 'activity' => 'Unknown', 'interest' => 'Unknown',
         ])->assertRedirect($url.'#form-minat')
-            ->assertSessionHasErrors(['full_name', 'phone_number', 'domicile', 'activity', 'interest', 'consent']);
+            ->assertSessionHasErrors(['full_name', 'phone_number', 'domicile', 'activity', 'interest'])
+            ->assertSessionDoesntHaveErrors('consent');
 
         $this->get($url)->assertOk()->assertSee('Periksa kembali data Anda.')
             ->assertSee('Gunakan nomor WhatsApp Indonesia yang valid')
@@ -372,7 +460,7 @@ class SubscriberRecruitmentPageTest extends TestCase
     {
         return [
             'full_name' => 'Calon Mitra', 'phone_number' => '+62 813-2345-6789', 'domicile' => 'Jakarta Selatan',
-            'activity' => 'Karyawan', 'interest' => 'Memahami skema komisi', 'consent' => '1',
+            'activity' => 'Karyawan', 'interest' => 'Memahami skema komisi',
         ];
     }
 }

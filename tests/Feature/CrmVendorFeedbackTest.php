@@ -122,10 +122,11 @@ class CrmVendorFeedbackTest extends TestCase
         $failed = 'Halo, pembayaran saya gagal. Kode: '.$lead->registrationId();
         $this->get($checkout)->assertOk()->assertSee('https://wa.me/6281234567890?text='.rawurlencode($failed), false);
         $lead->update(['event_payment_status' => 'paid']);
-        $paid = 'Halo, saya sudah daftar seminar. Kode: '.$lead->registrationId();
+        $contactAdmin = route('subscriber-recruitment.payment.contact-admin', $parameters);
         $this->get(route('subscriber-recruitment.thank-you', $parameters))->assertOk()
-            ->assertSee('Chat via WhatsApp')->assertSee('https://wa.me/6281234567890?text='.rawurlencode($paid), false)
+            ->assertSee('Chat via WhatsApp')->assertSee('href="'.$contactAdmin.'"', false)
             ->assertSee($lead->registrationId())->assertDontSee('admin akan menghubungi');
+        $this->get($contactAdmin)->assertRedirectContains('https://wa.me/628119717127?text=');
     }
 
     public function test_missing_or_invalid_business_numbers_never_render_a_broken_whatsapp_link(): void

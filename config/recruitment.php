@@ -11,6 +11,7 @@ return [
     ],
     'event_payment' => [
         'class_amount' => 88000,
+        'admin_whatsapp_number' => '628119717127',
     ],
     'activities' => [
         'Karyawan',
@@ -321,7 +322,6 @@ return [
         'eyebrow' => 'FORM MINAT',
         'headline' => 'Ambil Langkah Pertama untuk Mengenal Peluang Ini , Investasi Ilmu dan Pelajari Peluang nya Rp88.000',
         'body' => 'Isi informasi berikut agar tim dapat menghubungi Anda dan memberikan jadwal sesi pengenalan serta langkah selanjutnya.',
-        'consent' => 'Saya menyetujui penggunaan data yang saya berikan untuk keperluan tindak lanjut dan penyampaian informasi terkait sesi pengenalan peluang ini, sesuai kebijakan privasi yang berlaku.',
         'whatsapp_consent' => 'Saya bersedia dihubungi melalui WhatsApp oleh tim Let’s Grow Community dan penyedia CRM yang ditunjuk untuk informasi pendaftaran, pengingat pembayaran, dan jadwal sesi ini. (Opsional)',
         'whatsapp_consent_version' => '2026-11-13',
         'cta' => 'KIRIM MINAT SAYA',

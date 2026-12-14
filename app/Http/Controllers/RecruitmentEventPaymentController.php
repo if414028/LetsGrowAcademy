@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\RecruitmentEventPayment;
 use App\Models\RecruitmentLead;
 use App\Services\CrmWhatsappLink;
 use App\Services\GatewayPricing;
@@ -60,8 +61,25 @@ class RecruitmentEventPaymentController extends Controller
             'quote' => $quote,
             'locked' => $locked,
             'checkoutConfig' => $checkoutConfig,
-            'crmWhatsappUrl' => app(CrmWhatsappLink::class)->forRegistration($lead),
+            'checkoutWhatsappUrl' => $this->hasUnconfirmedPaymentAttempt($lead, $payment)
+                ? $checkoutConfig['statusUrl'] : app(CrmWhatsappLink::class)->forRegistration($lead),
         ])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function contactAdmin(string $slug, string $checkout)
+    {
+        $lead = $this->lead($slug, $checkout);
+        if ($lead->event_payment_status === 'paid') {
+            $classAmount = $lead->eventPayments()->where('status', 'paid')->latest('id')->value('class_amount')
+                ?? config('recruitment.event_payment.class_amount');
+            $amount = number_format($classAmount, 0, ',', '.');
+            $message = "Halo DYNI, saya {$lead->full_name}, sudah mendaftar dan membayar Rp {$amount} untuk seminar DYNI. Saya bersedia menjadi peserta, boleh info lebih lanjut? (Kode: {$lead->registrationId()})";
+        } else {
+            $topic = trim((string) $lead->interest) ?: 'seminar ini';
+            $message = "Halo DYNI, saya {$lead->full_name}, sudah mengisi pendaftaran seminar DYNI dan tertarik mengetahui lebih lanjut mengenai {$topic}. (Kode: {$lead->registrationId()})";
+        }
+
+        return $this->redirectToAdminWhatsapp($message);
     }
 
     public function pay(Request $request, string $slug, string $checkout, RecruitmentEventCheckout $payments)
@@ -101,10 +119,15 @@ class RecruitmentEventPaymentController extends Controller
             }
         }
 
-        return redirect()->route(
-            $lead->refresh()->event_payment_status === 'paid' ? 'subscriber-recruitment.thank-you' : 'subscriber-recruitment.payment.show',
-            [$slug, $checkout],
-        );
+        $lead->refresh();
+        if ($lead->event_payment_status === 'paid') {
+            return redirect()->route('subscriber-recruitment.thank-you', [$slug, $checkout]);
+        }
+        if ($this->hasUnconfirmedPaymentAttempt($lead, $payment)) {
+            return $this->redirectToAdminWhatsapp("Halo DYNI, saya {$lead->full_name}, pembayaran saya untuk seminar DYNI belum berhasil. Boleh dibantu?");
+        }
+
+        return redirect()->route('subscriber-recruitment.payment.show', [$slug, $checkout]);
     }
 
     public function thankYou(string $slug, GrowAdTracking $tracking, ?string $checkout = null)
@@ -123,7 +146,7 @@ class RecruitmentEventPaymentController extends Controller
 
         return response()->view('subscriber-recruitment.thank-you', [
             'lead' => $lead,
-            'crmWhatsappUrl' => app(CrmWhatsappLink::class)->forRegistration($lead),
+            'contactAdminUrl' => route('subscriber-recruitment.payment.contact-admin', [$slug, $checkout]),
             'growAdPixelId' => $sendPixel ? $pixelId : null,
             'purchase' => $payment ? ['value' => $payment->total(), 'currency' => 'IDR'] : null,
         ])->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
@@ -135,5 +158,16 @@ class RecruitmentEventPaymentController extends Controller
             ->where('source_slug', $slug)
             ->where('source', RecruitmentLead::SOURCE)
             ->firstOrFail();
+    }
+
+    private function hasUnconfirmedPaymentAttempt(RecruitmentLead $lead, ?RecruitmentEventPayment $payment): bool
+    {
+        return $payment !== null && in_array($lead->event_payment_status, ['awaiting_payment', 'expired', 'failed'], true);
+    }
+
+    private function redirectToAdminWhatsapp(string $message)
+    {
+        return redirect()->away('https://wa.me/'.config('recruitment.event_payment.admin_whatsapp_number').'?text='.rawurlencode($message))
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 }

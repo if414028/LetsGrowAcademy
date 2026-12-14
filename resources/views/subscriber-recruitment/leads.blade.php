@@ -42,7 +42,9 @@
                             <div class="recruitment-lead-source">
                                 <span class="recruitment-lead-source-badge">Form rekrutmen</span>
                                 <p class="recruitment-lead-source-slug"><span class="sr-only">Asal form: </span>/rekrutmen/{{ $lead->source_slug }}</p>
-                                <p class="recruitment-lead-consent"><x-recruitment-icon name="check" /> Persetujuan data diberikan</p>
+                                @if ($lead->consented_at)
+                                    <p class="recruitment-lead-consent"><x-recruitment-icon name="check" /> Persetujuan data diberikan</p>
+                                @endif
                             </div>
                             <div class="recruitment-lead-followup">
                                 <time datetime="{{ $lead->created_at->toIso8601String() }}">{{ $lead->created_at->timezone('Asia/Jakarta')->locale('id')->translatedFormat('d M Y') }}<span>{{ $lead->created_at->timezone('Asia/Jakarta')->format('H.i') }} WIB</span></time>

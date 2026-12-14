@@ -332,6 +332,7 @@ Route::prefix('/rekrutmen/{slug}/pembayaran/{checkout}')
         Route::get('/', [RecruitmentEventPaymentController::class, 'show'])->name('show');
         Route::post('/', [RecruitmentEventPaymentController::class, 'pay'])->middleware('throttle:10,1')->name('pay');
         Route::get('/status', [RecruitmentEventPaymentController::class, 'refresh'])->middleware('throttle:10,1')->name('return');
+        Route::get('/tanya-admin', [RecruitmentEventPaymentController::class, 'contactAdmin'])->name('contact-admin');
     });
 Route::get('/rekrutmen/{slug}/terima-kasih/{checkout?}', [RecruitmentEventPaymentController::class, 'thankYou'])
     ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->whereUuid('checkout')

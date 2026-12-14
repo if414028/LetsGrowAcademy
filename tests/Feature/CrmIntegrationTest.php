@@ -292,7 +292,7 @@ class CrmIntegrationTest extends TestCase
     {
         return array_merge([
             'full_name' => 'Calon Peserta', 'phone_number' => '081323456789', 'domicile' => 'Bandung',
-            'activity' => 'Karyawan', 'consent' => '1',
+            'activity' => 'Karyawan',
         ], $overrides);
     }
 
