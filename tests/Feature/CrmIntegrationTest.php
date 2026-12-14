@@ -47,7 +47,8 @@ class CrmIntegrationTest extends TestCase
         $lead = RecruitmentLead::sole();
         $event = CrmWebhookDelivery::sole();
         $this->assertSame('registration.created', $event->event_type);
-        $this->assertSame('LGA-'.$lead->id, $event->payload['data']['registration_id']);
+        $this->assertSame('LGA-DST001-1', $lead->registrationId());
+        $this->assertSame($lead->registrationId(), $event->payload['data']['registration_id']);
         $this->assertSame('pending', $event->payload['data']['payment_status']);
         $this->assertSame('+6281323456789', $event->payload['data']['whatsapp_number']);
         $this->assertTrue($event->payload['data']['whatsapp_consent']);
@@ -80,6 +81,7 @@ class CrmIntegrationTest extends TestCase
         }
         $this->assertDatabaseCount('recruitment_leads', 0);
         $this->assertDatabaseCount('crm_webhook_deliveries', 0);
+        $this->assertDatabaseCount('recruitment_registration_sequences', 0);
     }
 
     public function test_backup_requires_https_and_server_token_even_for_a_logged_in_member(): void
@@ -104,7 +106,7 @@ class CrmIntegrationTest extends TestCase
 
         $url = 'https://localhost/api/v1/crm/registrations';
         $response = $this->withToken(self::TOKEN)->getJson($url.'?per_page=1')->assertOk()
-            ->assertJsonPath('data.0.registration_id', 'LGA-'.$first->id)
+            ->assertJsonPath('data.0.registration_id', 'LGA-DST001-1')
             ->assertJsonPath('data.0.payment_status', 'pending')
             ->assertJsonPath('data.0.whatsapp_consent', false)
             ->assertJsonPath('meta.has_more', true);
@@ -116,7 +118,10 @@ class CrmIntegrationTest extends TestCase
             ->assertJsonPath('data.0.registration_id', 'LGA-'.$legacy->id)
             ->assertJsonPath('data.0.whatsapp_consent', null)
             ->assertJsonPath('meta.has_more', false);
-        $this->getJson($url.'/LGA-'.$first->id)->assertOk()->assertJsonPath('data.source.owner_user_id', $owner->id);
+        $this->getJson($url.'/LGA-DST001-1')->assertOk()->assertJsonPath('data.source.owner_user_id', $owner->id);
+        $this->getJson($url.'/LGA-'.$legacy->id)->assertOk()->assertJsonPath('data.registration_id', 'LGA-'.$legacy->id);
+        $this->getJson($url.'/LGA-'.$first->id)->assertNotFound();
+        $this->getJson($url.'/LGA-DST002-1')->assertNotFound();
         $this->getJson($url.'/LGA-9999999')->assertNotFound();
         $this->getJson($url.'/LGA-'.($legacy->id + 1))->assertNotFound();
     }
@@ -278,7 +283,7 @@ class CrmIntegrationTest extends TestCase
 
     private function subscriber(): User
     {
-        $owner = User::factory()->create(['status' => 'Active', 'phone_number' => '081234567890']);
+        $owner = User::factory()->create(['status' => 'Active', 'phone_number' => '081234567890', 'dst_code' => 'DST001']);
         $owner->assignRole(Role::firstOrCreate(['name' => 'Health Planner']));
         $owner->subscriptions()->create([
             'duration_months' => 3, 'amount' => 150000, 'status' => 'active',

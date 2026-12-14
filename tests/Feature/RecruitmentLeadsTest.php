@@ -26,6 +26,7 @@ class RecruitmentLeadsTest extends TestCase
             'source' => 'another_form',
             'source_slug' => $visitor->landing_page_slug,
             'source_url' => 'https://example.test/forged-source',
+            'registration_code' => 'LGA-DST999-999',
         ])->assertStatus(303);
 
         $lead = RecruitmentLead::sole();
@@ -43,11 +44,47 @@ class RecruitmentLeadsTest extends TestCase
             'interest' => 'Memahami skema komisi',
         ]);
         $this->assertNull($lead->consented_at);
+        $this->assertSame('LGA-DST001-1', $lead->registrationId());
         $this->assertTrue($lead->owner->is($owner));
         $this->assertDatabaseCount('customers', 0);
 
         $this->get(route('subscriber-recruitment.show', $owner->landing_page_slug))
             ->assertOk()->assertDontSee('Calon Mitra Rahasia');
+    }
+
+    public function test_registration_numbers_are_scoped_to_dst_and_survive_deletion_and_profile_changes(): void
+    {
+        $first = $this->subscriber('Pemilik Pertama', dstCode: 'DST-001');
+        $second = $this->subscriber('Pemilik Kedua', dstCode: 'DST002');
+        $sameDst = $this->subscriber('Pemilik Ketiga', dstCode: 'dst-001');
+        $withoutDst = $this->subscriber('Pemilik Tanpa DST', dstCode: null);
+        $legacy = $this->savedLead($first);
+
+        foreach ([
+            [$first, 'Peserta A', 'LGA-DST-001-1'],
+            [$second, 'Peserta B', 'LGA-DST002-1'],
+            [$sameDst, 'Peserta C', 'LGA-DST-001-2'],
+        ] as [$owner, $name, $code]) {
+            $this->post(route('subscriber-recruitment.submit', $owner->landing_page_slug), $this->form(['full_name' => $name]))
+                ->assertStatus(303);
+            $this->assertDatabaseHas('recruitment_leads', ['full_name' => $name, 'registration_code' => $code]);
+        }
+
+        RecruitmentLead::where('registration_code', 'LGA-DST-001-2')->sole()->delete();
+        $this->post(route('subscriber-recruitment.submit', $first->landing_page_slug), $this->form())
+            ->assertStatus(303);
+        $this->assertDatabaseHas('recruitment_leads', ['owner_user_id' => $first->id, 'registration_code' => 'LGA-DST-001-3']);
+
+        $second->update(['dst_code' => 'DST003']);
+        $this->post(route('subscriber-recruitment.submit', $second->landing_page_slug), $this->form())
+            ->assertStatus(303);
+        $this->assertDatabaseHas('recruitment_leads', ['owner_user_id' => $second->id, 'registration_code' => 'LGA-DST003-1']);
+        $this->assertSame('LGA-DST002-1', $second->recruitmentLeads()->where('full_name', 'Peserta B')->sole()->registrationId());
+        $this->assertSame('LGA-'.$legacy->id, $legacy->fresh()->registrationId());
+
+        $this->post(route('subscriber-recruitment.submit', $withoutDst->landing_page_slug), $this->form())->assertStatus(303);
+        $lead = $withoutDst->recruitmentLeads()->sole();
+        $this->assertSame('LGA-'.$lead->id, $lead->registrationId());
     }
 
     public function test_hp_and_hm_only_see_their_own_form_entries_even_when_the_hp_is_a_downline(): void
@@ -168,11 +205,11 @@ class RecruitmentLeadsTest extends TestCase
             ->assertSee('Peminat 01')->assertDontSee('Peminat User Lain');
     }
 
-    private function subscriber(string $name, string $role = 'Health Planner'): User
+    private function subscriber(string $name, string $role = 'Health Planner', ?string $dstCode = 'DST001'): User
     {
         $user = User::factory()->create([
             'name' => $name, 'full_name' => $name, 'status' => 'Active',
-            'phone_number' => '081234567890', 'dst_code' => 'DST001',
+            'phone_number' => '081234567890', 'dst_code' => $dstCode,
         ]);
         $user->assignRole(Role::firstOrCreate(['name' => $role]));
         $user->subscriptions()->create([

@@ -166,6 +166,7 @@ class SubscriberRecruitmentPageController extends Controller
         $lead = DB::transaction(function () use ($consultant, $validated, $placement, $crm, $event) {
             $lead = $consultant->recruitmentLeads()->create([
                 ...$event,
+                'registration_code' => RecruitmentLead::nextRegistrationCode($consultant->dst_code),
                 'source' => RecruitmentLead::SOURCE,
                 'source_slug' => $consultant->landing_page_slug,
                 'source_url' => route('subscriber-recruitment.show', $consultant->landing_page_slug),
@@ -184,7 +185,7 @@ class SubscriberRecruitmentPageController extends Controller
             $crm->record($lead, 'registration.created');
 
             return $lead;
-        });
+        }, attempts: 3);
 
         return redirect()->route('subscriber-recruitment.payment.show', [$slug, $lead->event_checkout_id], 303);
     }

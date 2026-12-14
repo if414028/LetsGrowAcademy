@@ -215,6 +215,7 @@ class SubscriberRecruitmentPageTest extends TestCase
         $response->assertRedirect($checkout);
         $this->get($checkout)->assertOk()
             ->assertSeeInOrder(['Harga kelas', 'Rp88.000', 'Biaya tambahan', 'Rp4.440', 'Total pembayaran', 'Rp92.440', 'Bayar'])
+            ->assertSee('LGA-DST001-1')
             ->assertDontSee('Midtrans')->assertDontSee('Calon Mitra');
         $this->get($success)->assertRedirect($checkout);
         $this->get($return.'?transaction_status=pending')->assertRedirect($checkout);

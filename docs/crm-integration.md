@@ -14,9 +14,9 @@ Base URL memakai domain HTTPS aplikasi yang disepakati untuk masing-masing envir
 | Payment Status Webhook | Academy → CRM | POST ke URL vendor; `payment.updated` |
 | Daftar pendaftar | CRM → Academy | `GET /api/v1/crm/registrations` |
 | Riwayat ID pendaftar dihapus | CRM → Academy | `GET /api/v1/crm/registrations/deleted` |
-| Detail pendaftar | CRM → Academy | `GET /api/v1/crm/registrations/LGA-123` |
+| Detail pendaftar | CRM → Academy | `GET /api/v1/crm/registrations/LGA-DST001-1` |
 
-`registration_id` berbentuk `LGA-{nomor}`, unik dan stabil selama umur pendaftaran dalam satu environment. Nomor WhatsApp yang sama boleh mempunyai beberapa pendaftaran, termasuk melalui pemilik halaman berbeda. Gunakan pasangan `(environment, registration_id)` sebagai kunci upsert. Contohnya, `LGA-1` di staging dan production adalah dua record berbeda. Kredensial dan penyimpanan data uji dipisahkan dari production. ID checkout tidak diberikan sebagai field terpisah; link lanjut bayar yang mengandung akses checkout hanya diberikan melalui API yang terautentikasi.
+Pendaftaran baru memakai `registration_id` berbentuk `LGA-{kode DST pemilik}-{nomor urut}`. Setiap kode DST memiliki urutan sendiri yang dimulai dari `1`. Pendaftaran lama dan pendaftaran dari pemilik tanpa kode DST menggunakan `LGA-{id}`. Kedua format berlaku untuk detail pendaftar. Kode pendaftaran unik dan stabil dalam satu environment. Gunakan pasangan `(environment, registration_id)` sebagai kunci upsert dan simpan kode lengkap sebagai string. Nomor WhatsApp yang sama boleh mempunyai beberapa pendaftaran, termasuk melalui pemilik halaman berbeda. Kredensial dan penyimpanan data uji dipisahkan dari production. API yang terautentikasi menyediakan link lanjut bayar dengan akses checkout.
 
 Kredensial CRM adalah kredensial integrasi pusat: mempunyai akses baca seluruh pendaftaran dengan sumber `recruitment_landing`, lintas pemilik landing page. Login member tidak memberikan akses API ini. Data pelanggan, subscription, dan pembayaran iklan tidak termasuk.
 
@@ -51,7 +51,7 @@ Contoh satu objek pendaftaran (schema `data` yang juga dipakai webhook):
 
 ```json
 {
-  "registration_id": "LGA-123",
+  "registration_id": "LGA-DST001-1",
   "environment": "staging",
   "full_name": "Peserta Contoh",
   "whatsapp_number": "+6281234567890",
@@ -220,7 +220,7 @@ Setelah Academy memproses permintaan penghapusan, record tidak lagi muncul di da
   "sequence": 530,
   "occurred_at": "2026-11-17T03:20:00.000000Z",
   "data": {
-    "registration_id": "LGA-123",
+    "registration_id": "LGA-DST001-1",
     "environment": "staging",
     "deleted_at": "2026-11-17T03:20:00.000000Z",
     "last_event_sequence": 530
@@ -236,7 +236,7 @@ Permintaan pencabutan/penghapusan diterima dan diverifikasi oleh operator Academ
 
 ### Tombol WhatsApp dan alur peserta
 
-Halaman sukses pembayaran serta halaman pembayaran Pending/Failed/Expired dapat menampilkan tombol `Chat via WhatsApp` ke nomor bisnis CRM yang disepakati. Teks awal menyertakan `registration_id`: Paid menggunakan “Halo, saya sudah daftar seminar.”; Pending/Expired menggunakan “Halo, saya ingin melanjutkan pembayaran.”; Failed menggunakan “Halo, pembayaran saya gagal.”, masing-masing diikuti “Kode: LGA-123”.
+Halaman sukses pembayaran membuka draf konfirmasi ke DYNI yang menyertakan `registration_id`. Dialog **Kembali** juga menyertakan kode serta topik minat peserta dalam draf pertanyaan. Pengecekan pembayaran berstatus Pending, Expired, atau Failed membuka draf pesan bantuan ke DYNI.
 
 Tombol hanya membuka WhatsApp dengan pesan terisi. Peserta tetap perlu menekan Kirim; klik tombol tidak mengubah persetujuan dan tidak dianggap sebagai pesan masuk. CRM menghubungkan chat dengan peserta setelah memverifikasi pendaftaran/nomor pengirim. Status lunas tetap mengacu ke API/webhook pembayaran yang telah diverifikasi Academy.
 

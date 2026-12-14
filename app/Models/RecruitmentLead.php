@@ -7,12 +7,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 
 class RecruitmentLead extends Model
 {
     public const SOURCE = 'recruitment_landing';
 
+    public const REGISTRATION_ID_PATTERN = 'LGA-(?:[A-Z0-9]+(?:-[A-Z0-9]+)*-)?[1-9][0-9]{0,19}';
+
     protected $fillable = [
+        'registration_code',
         'source',
         'source_slug',
         'source_url',
@@ -75,6 +79,15 @@ class RecruitmentLead extends Model
         return $query->where(fn (Builder $query) => $query->whereNull('event_checkout_id')->orWhere('event_payment_status', 'paid'));
     }
 
+    public function scopeWithRegistrationId(Builder $query, string $registration): Builder
+    {
+        if (preg_match('/\ALGA-([1-9][0-9]{0,19})\z/', $registration, $matches)) {
+            return $query->whereNull('registration_code')->whereKey($matches[1]);
+        }
+
+        return $query->where('registration_code', $registration);
+    }
+
     public function scopeVisibleInGrowAdCampaign(Builder $query, GrowAdCampaign $campaign): Builder
     {
         return $query->where('owner_user_id', $campaign->user_id)->where('source', self::SOURCE)
@@ -102,7 +115,26 @@ class RecruitmentLead extends Model
 
     public function registrationId(): string
     {
-        return 'LGA-'.$this->id;
+        return $this->registration_code ?? 'LGA-'.$this->id;
+    }
+
+    public static function nextRegistrationCode(?string $ownerDstCode): ?string
+    {
+        $dstCode = trim(preg_replace('/[^A-Z0-9]+/', '-', strtoupper((string) $ownerDstCode)), '-');
+        if ($dstCode === '') {
+            return null;
+        }
+
+        // The registration transaction holds the sequence row lock until the lead and its CRM event commit.
+        $sequence = DB::table('recruitment_registration_sequences');
+        $sequence->upsert(
+            [['dst_code' => $dstCode, 'last_number' => 1]],
+            ['dst_code'],
+            ['last_number' => DB::raw('recruitment_registration_sequences.last_number + 1')],
+        );
+        $number = $sequence->where('dst_code', $dstCode)->value('last_number');
+
+        return 'LGA-'.$dstCode.'-'.$number;
     }
 
     public function continuePaymentUrl(): ?string

@@ -44,7 +44,7 @@ class CrmRegistrationController extends Controller
 
     public function show(string $registration, CrmRegistrationData $data): JsonResponse
     {
-        $lead = $this->query()->findOrFail(substr($registration, 4));
+        $lead = $this->query()->withRegistrationId($registration)->firstOrFail();
 
         return response()->json(['data' => $data->registration($lead)]);
     }

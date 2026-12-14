@@ -9,14 +9,14 @@ use Illuminate\Console\Command;
 
 class DeleteCrmRegistration extends Command
 {
-    protected $signature = 'crm:delete-registration {registration : Registration ID, for example LGA-123} {--force : Confirm deletion without an interactive prompt}';
+    protected $signature = 'crm:delete-registration {registration : Registration ID, for example LGA-DST001-1 or LGA-123} {--force : Confirm deletion without an interactive prompt}';
 
     protected $description = 'Delete a recruitment registration and its local snapshots, then queue a CRM tombstone';
 
     public function handle(RecruitmentRegistrationPrivacy $privacy): int
     {
         $registration = (string) $this->argument('registration');
-        if (! preg_match('/^LGA-[1-9][0-9]*$/', $registration)) {
+        if (! preg_match('/\A'.RecruitmentLead::REGISTRATION_ID_PATTERN.'\z/', $registration)) {
             $this->error('Invalid registration ID.');
 
             return self::FAILURE;
@@ -26,7 +26,7 @@ class DeleteCrmRegistration extends Command
 
             return self::SUCCESS;
         }
-        $lead = RecruitmentLead::where('source', RecruitmentLead::SOURCE)->find(substr($registration, 4));
+        $lead = RecruitmentLead::where('source', RecruitmentLead::SOURCE)->withRegistrationId($registration)->first();
         if (! $lead) {
             $this->error('Recruitment registration not found.');
 

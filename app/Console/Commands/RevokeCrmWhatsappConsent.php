@@ -8,15 +8,15 @@ use Illuminate\Console\Command;
 
 class RevokeCrmWhatsappConsent extends Command
 {
-    protected $signature = 'crm:revoke-whatsapp-consent {registration : Registration ID, for example LGA-123}';
+    protected $signature = 'crm:revoke-whatsapp-consent {registration : Registration ID, for example LGA-DST001-1 or LGA-123}';
 
     protected $description = 'Record a participant WhatsApp opt-out and queue an updated CRM snapshot';
 
     public function handle(RecruitmentRegistrationPrivacy $privacy): int
     {
         $registration = (string) $this->argument('registration');
-        $lead = preg_match('/^LGA-[1-9][0-9]*$/', $registration)
-            ? RecruitmentLead::where('source', RecruitmentLead::SOURCE)->find(substr($registration, 4)) : null;
+        $lead = preg_match('/\A'.RecruitmentLead::REGISTRATION_ID_PATTERN.'\z/', $registration)
+            ? RecruitmentLead::where('source', RecruitmentLead::SOURCE)->withRegistrationId($registration)->first() : null;
         if (! $lead) {
             $this->error('Recruitment registration not found.');
 

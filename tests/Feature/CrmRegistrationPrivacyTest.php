@@ -36,7 +36,7 @@ class CrmRegistrationPrivacyTest extends TestCase
 
     public function test_opt_out_supersedes_pending_opt_in_snapshots_and_is_idempotent(): void
     {
-        $lead = $this->lead();
+        $lead = $this->lead(dstCode: 'DST-001');
         $original = CrmWebhookDelivery::sole();
         $consentedAt = $lead->whatsapp_consented_at;
         $this->travel(2)->seconds();
@@ -62,7 +62,7 @@ class CrmRegistrationPrivacyTest extends TestCase
 
     public function test_deletion_removes_pii_and_payment_rows_but_retains_a_retryable_tombstone(): void
     {
-        $lead = $this->lead();
+        $lead = $this->lead(dstCode: 'DST-'.str_repeat('1', 46));
         $registrationId = $lead->registrationId();
         $lead->eventPayments()->create([
             'midtrans_order_id' => 'REVT-'.Str::uuid(), 'class_amount' => 88000, 'service_fee' => 5000,
@@ -164,12 +164,13 @@ class CrmRegistrationPrivacyTest extends TestCase
             ->doesntExpectOutputToContain(config('crm.webhook_secret'))->assertSuccessful();
     }
 
-    private function lead(string $source = RecruitmentLead::SOURCE): RecruitmentLead
+    private function lead(string $source = RecruitmentLead::SOURCE, ?string $dstCode = null): RecruitmentLead
     {
         $owner = User::factory()->create();
 
-        return DB::transaction(function () use ($owner, $source) {
+        return DB::transaction(function () use ($owner, $source, $dstCode) {
             $lead = $owner->recruitmentLeads()->create([
+                'registration_code' => RecruitmentLead::nextRegistrationCode($dstCode),
                 'source' => $source, 'source_slug' => $owner->landing_page_slug,
                 'source_url' => route('subscriber-recruitment.show', $owner->landing_page_slug),
                 'full_name' => 'Peserta Data Privat', 'phone_number' => '6281323456789',
