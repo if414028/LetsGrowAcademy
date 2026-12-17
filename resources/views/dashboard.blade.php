@@ -60,6 +60,18 @@
         </section>
     @endif
 
+    @hasanyrole('Health Planner|Health Manager|Sales Manager')
+        @php
+            $dashboardSubscription = request()->user()->activeSubscription();
+            $pendingDashboardSubscription = request()->user()->pendingSubscription();
+            $subscriptionWarningDays = config('subscription.warning_days', 7);
+            $subscriptionExpiringSoon = $dashboardSubscription
+                && now()->diffInDays($dashboardSubscription->ends_at, false) <= $subscriptionWarningDays;
+        @endphp
+
+        <x-subscription-status :subscription="$dashboardSubscription" :pending-subscription="$pendingDashboardSubscription" :expiring-soon="$subscriptionExpiringSoon" />
+    @endhasanyrole
+
     @include('dashboard.partials.today-installations')
 
     {{-- Birthday celebration section --}}
@@ -212,7 +224,7 @@
     @endif
 
     {{-- Stat cards --}}
-    <div class="mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+    <div class="dashboard-bento mt-8 grid grid-flow-dense grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-12">
         <div class="rounded-2xl bg-white p-6 shadow-sm border">
             <div class="flex items-start justify-between">
                 <div>
@@ -505,116 +517,11 @@
         </div>
     </div>
 
-    {{-- Bottom cards --}}
-    <div class="mt-8 rounded-2xl bg-white shadow-sm border">
-        {{-- Sales Trend --}}
-        <div class="rounded-2xl bg-white p-6 shadow-sm border">
-            <div class="flex items-center justify-between">
-                <div>
-                    <h2 class="text-xl font-bold">Sales Trend</h2>
-                    @if ($salesTrendPerHealthManager)
-                        <p class="mt-1 text-sm text-gray-500">Penjualan per HM dan timnya.</p>
-                    @endif
-                </div>
-
-                <form method="GET" class="relative">
-                    @foreach (request()->except('trend') as $k => $v)
-                        <input type="hidden" name="{{ $k }}" value="{{ $v }}">
-                    @endforeach
-
-                    <select name="trend" aria-label="Periode Sales Trend" onchange="this.form.submit()"
-                        class="appearance-none rounded-lg border bg-white pl-3 pr-9 py-2 text-sm text-gray-700 shadow-sm hover:bg-gray-50">
-                        <option value="daily" {{ $trend === 'daily' ? 'selected' : '' }}>Daily</option>
-                        <option value="weekly" {{ ($trend ?? 'weekly') === 'weekly' ? 'selected' : '' }}>Weekly
-                        </option>
-                        <option value="monthly" {{ ($trend ?? 'weekly') === 'monthly' ? 'selected' : '' }}>Monthly
-                        </option>
-                    </select>
-
-                    <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
-                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </span>
-                </form>
-            </div>
-
-            @if ($salesTrendPerHealthManager && empty($salesTrendDatasets))
-                <p class="mt-6 text-sm text-gray-500">Belum ada Health Manager aktif untuk ditampilkan.</p>
-            @endif
-            <div class="mt-6 h-56 rounded-xl bg-gray-50 border p-3">
-                <canvas id="salesTrendChart" class="w-full h-full"></canvas>
-            </div>
-        </div>
-    </div>
+    <x-sales-trend :labels="$salesTrendLabels ?? []" :datasets="$salesTrendDatasets ?? []" :per-health-manager="$salesTrendPerHealthManager" :trend="$trend ?? 'weekly'" />
 
     @push('scripts')
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-
         <script>
-            (function() {
-                const el = document.getElementById('salesTrendChart');
-                if (!el) return;
-
-                const labels = @json($salesTrendLabels ?? []);
-                const series = @json($salesTrendDatasets ?? []);
-                const perHealthManager = @json($salesTrendPerHealthManager);
-                const colors = ['#259df5', '#16a085', '#e67e22', '#8e44ad', '#e74c3c', '#0284c7', '#c026d3', '#64748b'];
-
-                // destroy previous instance (jika ada hot reload / livewire)
-                if (window.__salesTrendChart) {
-                    window.__salesTrendChart.destroy();
-                }
-
-                window.__salesTrendChart = new Chart(el, {
-                    type: 'line',
-                    data: {
-                        labels,
-                        datasets: series.map((dataset, index) => ({
-                            ...dataset,
-                            borderColor: colors[index] ?? `hsl(${(index * 137.508) % 360}, 65%, 45%)`,
-                            backgroundColor: colors[index] ?? `hsl(${(index * 137.508) % 360}, 65%, 45%)`,
-                            tension: 0.35,
-                            pointRadius: @json($trend === 'daily' ? 2 : 3),
-                            borderWidth: 2,
-                            fill: false,
-                        }))
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: {
-                                display: perHealthManager,
-                                position: 'bottom'
-                            },
-                            tooltip: {
-                                mode: 'index',
-                                intersect: false
-                            }
-                        },
-                        interaction: {
-                            mode: 'index',
-                            intersect: false
-                        },
-                        scales: {
-                            x: {
-                                grid: {
-                                    display: false
-                                }
-                            },
-                            y: {
-                                beginAtZero: true,
-                                ticks: {
-                                    precision: 0
-                                }
-                            }
-                        }
-                    }
-                });
-            })();
-
             (function() {
                 // --- tiny confetti engine (no deps) ---
                 window.burstConfetti = function burstConfetti(canvasId, durationMs = 2000) {

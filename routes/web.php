@@ -1,13 +1,22 @@
 <?php
 
+use App\Http\Controllers\AdminGrowAdController;
+use App\Http\Controllers\BirthdayGreetingController;
 use App\Http\Controllers\BundleController;
 use App\Http\Controllers\ContestController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GrowAdController;
+use App\Http\Controllers\MidtransWebhookController;
 use App\Http\Controllers\PerformanceController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\RecruitmentEventPaymentController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalesOrderController;
+use App\Http\Controllers\SellingKitController;
+use App\Http\Controllers\SubscriberLandingPageController;
+use App\Http\Controllers\SubscriberRecruitmentPageController;
+use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +35,16 @@ Route::get('/cody-services', function () {
 Route::get('/support', function () {
     return view('support');
 })->name('support');
+
+Route::get('/subscription-sales', function () {
+    return view('subscription-public', [
+        'monthlyPrice' => config('subscription.monthly_price'),
+        'durations' => config('subscription.durations'),
+    ]);
+})->name('subscriptions.public');
+
+Route::post('/payments/midtrans/notification', [MidtransWebhookController::class, 'handle'])
+    ->name('payments.midtrans.notification');
 
 Route::get('/produk/air-purifier', function () {
     return view('products-public.air-purifier');
@@ -54,7 +73,6 @@ Route::get('/about-coway/{page}', function (string $page) {
     ]);
 })->name('about-coway.show');
 
-
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified', 'active'])
     ->name('dashboard');
@@ -77,13 +95,80 @@ Route::middleware('auth', 'active')->group(function () {
         Route::put('/customers/{customer}', [CustomerController::class, 'update'])->name('customers.update');
     });
 
+    Route::middleware('role:Health Planner|Health Manager|Sales Manager')->group(function () {
+        Route::get('/subscription', [SubscriptionController::class, 'index'])->name('subscriptions.index');
+        Route::get('/subscription/payment-finish', [SubscriptionController::class, 'finishPayment'])
+            ->name('subscriptions.payment-finish');
+        Route::post('/subscription/checkout', [SubscriptionController::class, 'store'])->name('subscriptions.store');
+        Route::post('/subscription/{subscription}/sync-payment', [SubscriptionController::class, 'syncPayment'])
+            ->name('subscriptions.sync-payment');
+    });
 
+    Route::middleware('role:Admin|Head Admin')->group(function () {
+        Route::prefix('admin/grow-ads')->name('admin.grow-ads.')->group(function () {
+            Route::get('/', [AdminGrowAdController::class, 'index'])->name('index');
+            Route::get('/contents', [AdminGrowAdController::class, 'contents'])->name('contents');
+            Route::get('/contents/create', [AdminGrowAdController::class, 'createContent'])->name('contents.create');
+            Route::post('/contents', [AdminGrowAdController::class, 'storeContent'])->name('contents.store');
+            Route::get('/contents/{content}/edit', [AdminGrowAdController::class, 'editContent'])->name('contents.edit');
+            Route::put('/contents/{content}', [AdminGrowAdController::class, 'updateContent'])->name('contents.update');
+            Route::get('/{campaign}', [AdminGrowAdController::class, 'show'])->name('show');
+            Route::put('/{campaign}', [AdminGrowAdController::class, 'update'])->name('update');
+            Route::patch('/{campaign}/leads/{lead}', [AdminGrowAdController::class, 'updateLead'])->name('leads.update');
+        });
+        Route::get('/admin/subscriptions', [SubscriptionController::class, 'adminIndex'])->name('admin.subscriptions.index');
+        Route::patch('/admin/subscriptions/{subscription}/approve', [SubscriptionController::class, 'approve'])->name('admin.subscriptions.approve');
+        Route::patch('/admin/subscriptions/{subscription}/reject', [SubscriptionController::class, 'reject'])->name('admin.subscriptions.reject');
+        Route::get('/admin/selling-kit', [SellingKitController::class, 'manage'])->name('admin.selling-kit.index');
+        Route::post('/admin/selling-kit', [SellingKitController::class, 'store'])->name('admin.selling-kit.store');
+        Route::get('/admin/selling-kit/{document}/view', [SellingKitController::class, 'show'])->name('admin.selling-kit.show');
+        Route::get('/admin/selling-kit/{document}/download', [SellingKitController::class, 'download'])->name('admin.selling-kit.download');
+    });
+
+    Route::middleware('subscriber')->group(function () {
+        Route::middleware('role:Health Planner|Health Manager')->prefix('grow-ads')->name('grow-ads.')->group(function () {
+            Route::get('/', [GrowAdController::class, 'index'])->name('index');
+            Route::post('/activate', [GrowAdController::class, 'activate'])->name('activate');
+            Route::get('/create', [GrowAdController::class, 'create'])->name('create');
+            Route::post('/select', [GrowAdController::class, 'select'])->name('select');
+            Route::get('/payment-finish', [GrowAdController::class, 'finishPayment'])->name('payment-finish');
+            Route::get('/{campaign}/budget', [GrowAdController::class, 'budget'])->name('budget');
+            Route::post('/{campaign}/checkout', [GrowAdController::class, 'checkout'])->name('checkout');
+            Route::post('/{campaign}/sync-payment', [GrowAdController::class, 'syncPayment'])->name('sync-payment');
+            Route::get('/{campaign}', [GrowAdController::class, 'show'])->name('show');
+        });
+        Route::middleware('role:Health Planner|Health Manager')->prefix('birthday-greetings')->name('birthday-greetings.')->group(function () {
+            Route::get('/', [BirthdayGreetingController::class, 'index'])->name('index');
+            Route::post('/activate', [BirthdayGreetingController::class, 'activate'])->name('activate');
+            Route::put('/recipients', [BirthdayGreetingController::class, 'update'])->name('update');
+            Route::post('/deactivate', [BirthdayGreetingController::class, 'deactivate'])->name('deactivate');
+        });
+        Route::get('/selling-kit', [SellingKitController::class, 'index'])->name('selling-kit.index');
+        Route::get('/selling-kit/category/{category}', [SellingKitController::class, 'category'])->name('selling-kit.category');
+        Route::get('/selling-kit/{document}', [SellingKitController::class, 'show'])->name('selling-kit.show');
+        Route::get('/selling-kit/{document}/download', [SellingKitController::class, 'download'])->name('selling-kit.download');
+    });
+
+    Route::get('/landing-page-produk', [SubscriberLandingPageController::class, 'index'])
+        ->middleware('subscriber')
+        ->name('subscriber-landing.index');
+
+    Route::get('/landing-page-rekrutmen', [SubscriberRecruitmentPageController::class, 'index'])
+        ->middleware('subscriber')
+        ->name('subscriber-recruitment.index');
+
+    Route::get('/landing-page-rekrutmen/pendaftar', [SubscriberRecruitmentPageController::class, 'leads'])
+        ->middleware('subscriber')
+        ->name('subscriber-recruitment.leads');
+
+    Route::post('/landing-page-rekrutmen/pendaftar/{lead}/link-pembayaran', [SubscriberRecruitmentPageController::class, 'preparePaymentLink'])
+        ->whereNumber('lead')->middleware(['subscriber', 'throttle:20,1'])
+        ->name('subscriber-recruitment.payment-link');
 
     // Profile (semua role): redirect ke halaman detail user yang login
     Route::get('/profile', function (\Illuminate\Http\Request $request) {
         return redirect()->route('users.show', $request->user()->id);
     })->name('profile');
-
 
     // Admin-only: manajemen user (kecuali show karena sudah di atas)
     Route::middleware('role:Admin|Head Admin')->group(function () {
@@ -190,7 +275,7 @@ Route::middleware('auth', 'active')->group(function () {
 
     // Reports
     Route::middleware(['auth'])->group(function () {
-        Route::get('/reports', [\App\Http\Controllers\ReportController::class, 'index'])
+        Route::get('/reports', [ReportController::class, 'index'])
             ->name('reports.index');
         Route::get('/reports/hp-status', [ReportController::class, 'hpStatus'])
             ->name('reports.hp-status');
@@ -234,4 +319,33 @@ Route::middleware('auth', 'active')->group(function () {
     Route::put('/bundles/{bundle}', [BundleController::class, 'update'])->name('bundles.update');
 });
 
-require __DIR__ . '/auth.php';
+require __DIR__.'/auth.php';
+
+Route::get('/rekrutmen/{slug}', [SubscriberRecruitmentPageController::class, 'show'])
+    ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+    ->name('subscriber-recruitment.show');
+Route::post('/rekrutmen/{slug}', [SubscriberRecruitmentPageController::class, 'submit'])
+    ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+    ->middleware('throttle:10,1')
+    ->name('subscriber-recruitment.submit');
+Route::post('/rekrutmen/{slug}/klik-form', [SubscriberRecruitmentPageController::class, 'trackFormClick'])
+    ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+    ->middleware('throttle:90,1,grow-ads-cta')
+    ->name('subscriber-recruitment.form-click');
+Route::prefix('/rekrutmen/{slug}/pembayaran/{checkout}')
+    ->where(['slug' => '[a-z0-9]+(?:-[a-z0-9]+)*', 'checkout' => '[0-9a-f-]{36}'])
+    ->name('subscriber-recruitment.payment.')
+    ->group(function () {
+        Route::get('/', [RecruitmentEventPaymentController::class, 'show'])->name('show');
+        Route::post('/', [RecruitmentEventPaymentController::class, 'pay'])->middleware('throttle:10,1')->name('pay');
+        Route::get('/status', [RecruitmentEventPaymentController::class, 'refresh'])->middleware('throttle:10,1')->name('return');
+        Route::get('/tanya-admin', [RecruitmentEventPaymentController::class, 'contactAdmin'])->name('contact-admin');
+    });
+Route::get('/rekrutmen/{slug}/terima-kasih/{checkout?}', [RecruitmentEventPaymentController::class, 'thankYou'])
+    ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->whereUuid('checkout')
+    ->name('subscriber-recruitment.thank-you');
+
+// Harus menjadi route terakhir agar slug member tidak mengambil route aplikasi.
+Route::get('/{slug}', [SubscriberLandingPageController::class, 'show'])
+    ->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')
+    ->name('subscriber-landing.show');

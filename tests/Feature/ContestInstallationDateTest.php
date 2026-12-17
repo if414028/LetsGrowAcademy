@@ -31,6 +31,7 @@ class ContestInstallationDateTest extends TestCase
             '2026_02_10_072111_add_deleted_at_to_contests_table.php',
             '2026_02_23_153042_add_rules_to_contests_table.php',
             '2026_03_16_130058_add_max_install_date_to_contests_table.php',
+            '2026_07_30_000001_create_subscriptions_table.php',
         ] as $migration) {
             (require database_path('migrations/'.$migration))->up();
         }

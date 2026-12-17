@@ -20,7 +20,7 @@ class InactivePlannerNetSalesTest extends TestCase
         // Keep reconciliation tests isolated from MySQL-only contest migrations.
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
-        foreach (['0001_01_01_000000_create_users_table.php', '2026_01_03_065641_create_permission_tables.php', '2026_01_20_005711_create_user_hierarchies_table.php', '2026_09_13_000002_create_health_manager_periods_table.php', '2026_02_24_160514_create_performance_cutoffs_table.php'] as $file) {
+        foreach (['0001_01_01_000000_create_users_table.php', '2026_01_03_065641_create_permission_tables.php', '2026_01_20_005711_create_user_hierarchies_table.php', '2026_09_13_000002_create_health_manager_periods_table.php', '2026_02_24_160514_create_performance_cutoffs_table.php', '2026_07_30_000001_create_subscriptions_table.php'] as $file) {
             (require database_path('migrations/'.$file))->up();
         }
         Schema::table('users', function (Blueprint $t) {

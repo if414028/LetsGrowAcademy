@@ -52,6 +52,7 @@ class SecondaryAccountTest extends TestCase
         ]);
         $productId = DB::table('products')->insertGetId([
             'sku' => "SKU-{$suffix}",
+            'model' => "MODEL-{$suffix}",
             'product_name' => "Product {$suffix}",
             'is_active' => true,
             'type' => 'regular',

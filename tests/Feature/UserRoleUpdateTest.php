@@ -31,6 +31,7 @@ class UserRoleUpdateTest extends TestCase
             '2026_09_13_000002_create_health_manager_periods_table.php',
             '2026_09_18_000001_add_secondary_account_fields_to_users_table.php',
             '2026_10_06_000001_add_health_manager_id_to_users_table.php',
+            '2026_07_30_000001_create_subscriptions_table.php',
         ] as $file) {
             (require database_path('migrations/'.$file))->up();
         }

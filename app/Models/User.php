@@ -8,6 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable
 {
@@ -34,6 +35,7 @@ class User extends Authenticatable
         'photo',
         'id_card',
         'last_login_at',
+        'landing_page_slug',
         'is_secondary_account',
         'primary_account_id',
         'health_manager_id',
@@ -151,6 +153,38 @@ class User extends Authenticatable
         return $this->hasMany(SalesKpiDaily::class, 'sales_user_id');
     }
 
+    public function subscriptions()
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    public function recruitmentLeads()
+    {
+        return $this->hasMany(RecruitmentLead::class, 'owner_user_id');
+    }
+
+    public function activeSubscription(): ?Subscription
+    {
+        return $this->subscriptions()
+            ->where('status', 'active')
+            ->where('ends_at', '>', now())
+            ->latest('ends_at')
+            ->first();
+    }
+
+    public function pendingSubscription(): ?Subscription
+    {
+        return $this->subscriptions()
+            ->where('status', 'pending')
+            ->latest('submitted_at')
+            ->first();
+    }
+
+    public function hasActiveSubscription(): bool
+    {
+        return $this->activeSubscription() !== null;
+    }
+
     /* =========================
      | CONTEST RELATIONS
      ========================= */
@@ -251,5 +285,49 @@ class User extends Authenticatable
         }
 
         return "https://wa.me/{$clean}";
+    }
+
+    public static function uniqueLandingPageSlug(string $name, ?int $ignoreUserId = null): string
+    {
+        $base = Str::slug($name) ?: 'member';
+        $slug = $base;
+        $suffix = 2;
+
+        while (static::query()
+            ->when($ignoreUserId, fn ($query) => $query->whereKeyNot($ignoreUserId))
+            ->where('landing_page_slug', $slug)
+            ->exists()) {
+            $slug = $base.'-'.$suffix++;
+        }
+
+        return $slug;
+    }
+
+    public function ensureLandingPageSlug(): string
+    {
+        if (filled($this->landing_page_slug)) {
+            return $this->landing_page_slug;
+        }
+
+        $slug = $this->getConnection()->transaction(function (): string {
+            // Another request may already have repaired this legacy/imported user.
+            $user = $this->newQuery()->lockForUpdate()->findOrFail($this->getKey());
+
+            if (blank($user->landing_page_slug)) {
+                $user->forceFill([
+                    'landing_page_slug' => static::uniqueLandingPageSlug(
+                        collect([$user->name ?: 'member', $user->dst_code])->filter()->implode('-'),
+                        $user->id,
+                    ),
+                ])->saveQuietly();
+            }
+
+            return $user->landing_page_slug;
+        }, 3);
+
+        $this->setAttribute('landing_page_slug', $slug);
+        $this->syncOriginalAttribute('landing_page_slug');
+
+        return $slug;
     }
 }
