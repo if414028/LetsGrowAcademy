@@ -63,6 +63,9 @@ Alpine.data('dashboardShell', () => ({
 }));
 
 Alpine.data('teamSheet', () => ({
+    sheetOpen: false,
+    loading: false,
+    detail: {},
     dragging: false,
     dragStartY: 0,
     dragY: 0,
@@ -177,6 +180,7 @@ const initDashboardMotion = () => {
             opacity: 0,
             duration: 0.75,
             ease: 'power3.out',
+            clearProps: 'transform,opacity',
         });
     }
 
@@ -190,6 +194,7 @@ const initDashboardMotion = () => {
                 duration: 0.8,
                 delay: Math.min(index * 0.035, 0.18),
                 ease: 'power3.out',
+                clearProps: 'transform,opacity',
                 scrollTrigger: {
                     trigger: block,
                     scroller,
@@ -222,7 +227,7 @@ const initPerformanceMotion = () => {
 
     if (!page || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const sections = Array.from(page.children).filter((element) => element.tagName !== 'SCRIPT');
+    const sections = Array.from(page.children).filter((element) => !element.matches('script, template'));
 
     gsap.from(sections, {
         y: 28,

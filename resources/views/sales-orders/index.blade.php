@@ -35,7 +35,7 @@
     {{-- Table Card --}}
     <div class="mt-6 overflow-hidden rounded-2xl border bg-white">
         {{-- Topbar (Filter style like Products) --}}
-        <div x-data="{ filterOpen: false }"
+        <div x-data
             class="flex flex-col gap-3 border-b px-4 py-4 md:flex-row md:items-center md:justify-between">
             @php
                 $activeFilterCount = collect(['from', 'to', 'date_filter_by', 'health_manager_id', 'customer_type', 'status', 'guarantee_letter'])
@@ -65,7 +65,8 @@
                     Cari
                 </button>
 
-                <button type="button" @click="filterOpen = true"
+                <button type="button" x-ref="filterButton" @click="$refs.filterDialog.showModal()"
+                    aria-haspopup="dialog" aria-controls="sales-order-filter-dialog"
                     class="relative shrink-0 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">
                     Filter
                     @if ($activeFilterCount > 0)
@@ -86,14 +87,13 @@
                 Total: <span class="font-semibold text-gray-700">{{ $salesOrders->total() }}</span>
             </div>
 
-            <div x-show="filterOpen" x-cloak @keydown.escape.window="filterOpen = false"
-                class="fixed inset-0 z-50 flex items-center justify-center p-4 [padding-top:max(1rem,env(safe-area-inset-top))] [padding-bottom:max(1rem,env(safe-area-inset-bottom))]">
-                <div class="absolute inset-0 bg-black/40" @click="filterOpen = false"></div>
-                <div
-                    class="relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+            <dialog id="sales-order-filter-dialog" x-ref="filterDialog" aria-labelledby="sales-order-filter-title"
+                @click.self="$el.close()" @close="$refs.filterButton.focus()"
+                class="fixed inset-0 m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-hidden rounded-2xl bg-white p-0 shadow-xl backdrop:bg-black/40 open:flex">
+                <div class="flex min-h-0 w-full flex-col">
                     <div class="flex shrink-0 items-center justify-between border-b px-5 py-4">
-                        <h2 class="text-base font-semibold text-gray-900">Filter Penjualan</h2>
-                        <button type="button" @click="filterOpen = false"
+                        <h2 id="sales-order-filter-title" class="text-base font-semibold text-gray-900">Filter Penjualan</h2>
+                        <button type="button" @click="$refs.filterDialog.close()" aria-label="Tutup filter" autofocus
                             class="rounded-lg px-2 py-1 text-xl leading-none text-gray-500 hover:bg-gray-100">&times;</button>
                     </div>
 
@@ -196,7 +196,7 @@
                         </div>
                     </form>
                 </div>
-            </div>
+            </dialog>
         </div>
 
         {{-- Table --}}

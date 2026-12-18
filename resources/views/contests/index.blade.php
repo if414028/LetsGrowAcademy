@@ -278,11 +278,12 @@
     </div>
 
     {{-- Confirmation Modal --}}
-    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40">
+    <dialog id="confirmModal" aria-labelledby="confirmTitle" aria-describedby="confirmMessage"
+        class="fixed inset-0 m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl bg-white p-0 shadow-xl backdrop:bg-black/40">
 
         <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-6">
 
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">
+            <h3 id="confirmTitle" class="text-lg font-semibold text-gray-900 mb-2">
                 Konfirmasi
             </h3>
 
@@ -292,18 +293,18 @@
 
             <div class="flex justify-end gap-3">
 
-                <button id="confirmCancel" class="px-4 py-2 rounded-lg text-sm">
+                <button type="button" id="confirmCancel" autofocus class="px-4 py-2 rounded-lg text-sm">
                     Cancel
                 </button>
 
-                <button id="confirmOk" class="px-4 py-2 rounded-lg text-sm text-white">
+                <button type="button" id="confirmOk" class="px-4 py-2 rounded-lg text-sm text-white">
                     OK
                 </button>
 
             </div>
 
         </div>
-    </div>
+    </dialog>
 
     <script>
         const modal = document.getElementById('confirmModal');
@@ -345,19 +346,20 @@
                 confirmCancel.classList.add('bg-gray-200', 'hover:bg-gray-300', 'text-gray-700');
             }
 
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            modal.showModal();
         }
 
         confirmCancel.onclick = () => {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            modal.close();
             confirmCallback = null;
         };
 
+        modal.addEventListener('cancel', () => {
+            confirmCallback = null;
+        });
+
         confirmOk.onclick = () => {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            modal.close();
 
             if (confirmCallback) {
                 const cb = confirmCallback;

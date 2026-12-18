@@ -15,54 +15,56 @@
         money(amount) { return 'Rp ' + (amount ?? 0).toLocaleString('id-ID'); }
     }">
         @if (session('payment_success'))
-            <div x-data="{ open: true }" x-show="open" x-cloak
-                @keydown.escape.window="open = false"
-                class="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6"
-                role="dialog" aria-modal="true" aria-labelledby="payment-success-title"
-                aria-describedby="payment-success-description">
-                <div x-show="open" x-transition.opacity class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm"
-                    @click="open = false" aria-hidden="true"></div>
+            <template x-teleport="body">
+                <div x-data="{ open: true }" x-show="open" x-cloak
+                    @keydown.escape.window="open = false"
+                    class="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6"
+                    role="dialog" aria-modal="true" aria-labelledby="payment-success-title"
+                    aria-describedby="payment-success-description">
+                    <div x-show="open" x-transition.opacity class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm"
+                        @click="open = false" aria-hidden="true"></div>
 
-                <div x-show="open"
-                    x-transition:enter="transition duration-300 ease-out"
-                    x-transition:enter-start="translate-y-4 scale-95 opacity-0"
-                    x-transition:enter-end="translate-y-0 scale-100 opacity-100"
-                    x-transition:leave="transition duration-200 ease-in"
-                    x-transition:leave-start="translate-y-0 scale-100 opacity-100"
-                    x-transition:leave-end="translate-y-4 scale-95 opacity-0"
-                    class="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-black/5">
-                    <button type="button" @click="open = false" aria-label="Tutup ucapan pembayaran berhasil"
-                        class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400">
-                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12" />
-                        </svg>
-                    </button>
-
-                    <div class="bg-gradient-to-br from-amber-50 via-white to-sky-50 px-6 pb-7 pt-10 text-center sm:px-9">
-                        <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 ring-8 ring-emerald-50">
-                            <svg class="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m5 12 4 4L19 6" />
+                    <div x-show="open"
+                        x-transition:enter="transition duration-300 ease-out"
+                        x-transition:enter-start="translate-y-4 scale-95 opacity-0"
+                        x-transition:enter-end="translate-y-0 scale-100 opacity-100"
+                        x-transition:leave="transition duration-200 ease-in"
+                        x-transition:leave-start="translate-y-0 scale-100 opacity-100"
+                        x-transition:leave-end="translate-y-4 scale-95 opacity-0"
+                        class="mobile-modal-scroll relative max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl bg-white shadow-2xl ring-1 ring-black/5">
+                        <button type="button" @click="open = false" aria-label="Tutup ucapan pembayaran berhasil"
+                            class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12" />
                             </svg>
-                        </div>
-                        <p class="mt-7 text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-600">Pembayaran berhasil</p>
-                        <h2 id="payment-success-title" class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">Terima kasih sudah subscribe!</h2>
-                        <p id="payment-success-description" class="mt-3 text-sm leading-6 text-slate-600">
-                            Subscription kamu sudah aktif. Sekarang kamu bisa menikmati seluruh materi premium dan Selling Kit eksklusif.
-                        </p>
-                    </div>
-
-                    <div class="space-y-3 px-6 py-6 sm:px-9">
-                        <a href="{{ route('selling-kit.index') }}" autofocus
-                            class="flex min-h-12 w-full items-center justify-center rounded-xl bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 transition hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2">
-                            Buka Selling Kit
-                        </a>
-                        <button type="button" @click="open = false"
-                            class="min-h-11 w-full rounded-xl px-5 py-2.5 text-sm font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-300">
-                            Tetap di halaman subscription
                         </button>
+
+                        <div class="bg-gradient-to-br from-amber-50 via-white to-sky-50 px-6 pb-7 pt-10 text-center sm:px-9">
+                            <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 ring-8 ring-emerald-50">
+                                <svg class="h-10 w-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m5 12 4 4L19 6" />
+                                </svg>
+                            </div>
+                            <p class="mt-7 text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-600">Pembayaran berhasil</p>
+                            <h2 id="payment-success-title" class="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">Terima kasih sudah subscribe!</h2>
+                            <p id="payment-success-description" class="mt-3 text-sm leading-6 text-slate-600">
+                                Subscription kamu sudah aktif. Sekarang kamu bisa menikmati seluruh materi premium dan Selling Kit eksklusif.
+                            </p>
+                        </div>
+
+                        <div class="space-y-3 px-6 py-6 sm:px-9">
+                            <a href="{{ route('selling-kit.index') }}" autofocus
+                                class="flex min-h-12 w-full items-center justify-center rounded-xl bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 transition hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2">
+                                Buka Selling Kit
+                            </a>
+                            <button type="button" @click="open = false"
+                                class="min-h-11 w-full rounded-xl px-5 py-2.5 text-sm font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-300">
+                                Tetap di halaman subscription
+                            </button>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </template>
         @endif
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
